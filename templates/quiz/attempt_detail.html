@@ -1,0 +1,44 @@
+{% extends "base_workspace.html" %}
+{% block title %}Attempt Result | PrepMint AI{% endblock %}
+{% block page_title %}Attempt Result{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h1>Result: {{ attempt.document.title }}</h1>
+    <p>
+        Score: <strong>{{ attempt.score }} / {{ attempt.total_questions }}</strong>
+        &nbsp;|&nbsp;
+        Accuracy: <strong>{{ accuracy_percent }}%</strong>
+    </p>
+    <a href="{% url 'quiz:configure_test' attempt.document.pk %}" class="btn-primary">Retake Test</a>
+</section>
+
+<section class="card">
+    <h2>Incorrect Questions Review ({{ incorrect_items|length }})</h2>
+    {% if incorrect_items %}
+    {% for item in incorrect_items %}
+    <div class="question-block">
+        <p><strong>{{ forloop.counter }}. {{ item.question.question_text }}</strong></p>
+        <p>
+            Your Choice:
+            <strong>
+                {% if item.chosen %}
+                {{ item.chosen }}. {{ item.chosen_text }}
+                {% else %}
+                Not answered
+                {% endif %}
+            </strong>
+            <br>
+            Correct Answer:
+            <strong>{{ item.question.correct_option }}. {{ item.correct_text }}</strong>
+        </p>
+        {% if item.question.explanation %}
+        <p class="muted">{{ item.question.explanation }}</p>
+        {% endif %}
+    </div>
+    {% endfor %}
+    {% else %}
+    <p class="muted">Perfect score! No incorrect questions to review.</p>
+    {% endif %}
+</section>
+{% endblock %}

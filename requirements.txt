@@ -1,0 +1,6 @@
+Django==5.2.20
+python-dotenv==1.2.4
+whitenoise==6.12.0
+PyMuPDF==1.28.2
+google-genai==2.33.0
+django-ratelimit==4.1.0

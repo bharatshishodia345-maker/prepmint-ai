@@ -1,0 +1,14 @@
+{% extends "base_workspace.html" %}
+{% block title %}New Document | PrepMint AI{% endblock %}
+{% block page_title %}New Document{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h1>New Document</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="btn-primary">Create</button>
+    </form>
+</section>
+{% endblock %}

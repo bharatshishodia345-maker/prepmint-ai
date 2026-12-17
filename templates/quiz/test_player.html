@@ -1,0 +1,482 @@
+{% extends "base_workspace.html" %}
+{% block title %}{{ arena_title }} | Exam Arena{% endblock %}
+{% block page_title %}{{ arena_title }}{% endblock %}
+{% block header_actions %}{% endblock %}
+
+{% block content %}
+{{ questions_json|json_script:"quiz-questions-data" }}
+
+<div
+    x-data="quizPlayer({{ duration_seconds|default:600 }}, '{{ test_mode|default:"exam" }}', {% if strict_proctoring %}true{% else %}false{% endif %})"
+    x-init="init()"
+    @keydown.window="handleKeydown($event)"
+    class="space-y-5"
+>
+    <!-- Header: PDF Title, Progress Bar, Timer, Glowing Ask Gemini Tutor -->
+    <div class="rounded-2xl border border-[#D1FAE5] bg-white px-5 py-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <h1 class="font-heading text-base font-bold text-[#064E3B]">{{ arena_title }}</h1>
+                <span
+                    :class="mode === 'practice' ? 'bg-emerald-100 text-[#059669]' : 'bg-emerald-50 text-[#064E3B]'"
+                    class="rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase"
+                    x-text="mode === 'practice' ? 'Practice Mode' : 'Exam Mode'"
+                ></span>
+                {% if negative_marking and negative_marking > 0 %}
+                    <span class="rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700">
+                        -{{ negative_marking }} / wrong
+                    </span>
+                {% endif %}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <span
+                    :class="remainingSeconds <= 60 && mode === 'exam' ? 'bg-red-100 text-red-700' : 'bg-[#F4FBF7] text-[#064E3B]'"
+                    class="rounded-xl border border-[#D1FAE5] px-3 py-1.5 font-mono text-sm font-bold"
+                    x-text="formatTime(mode === 'exam' ? remainingSeconds : elapsedSeconds)"
+                ></span>
+
+                <button
+                    type="button"
+                    @click="showMobilePalette = !showMobilePalette"
+                    class="rounded-xl border border-[#D1FAE5] px-3 py-1.5 text-xs font-semibold text-[#064E3B] hover:bg-emerald-50 lg:hidden"
+                >
+                    Palette (<span x-text="answeredCount"></span>/<span x-text="questions.length"></span>)
+                </button>
+
+                <button
+                    type="button"
+                    @click="$dispatch('open-ai-tutor', { questionId: currentQuestion.id, questionText: currentQuestion.question_text, source: '{{ question_source|default:"document" }}' })"
+                    :disabled="!currentQuestion || (mode === 'exam' && !answers[String(currentQuestion.id)])"
+                    class="rounded-xl bg-gradient-to-r from-[#059669] to-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-white shadow-md shadow-emerald-600/25 transition hover:from-[#047857] hover:to-[#059669] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                    ✨ Ask Gemini Tutor
+                </button>
+
+                <button
+                    type="button"
+                    @click="showSubmitModal = true"
+                    class="rounded-xl bg-[#064E3B] px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-950 sm:text-sm"
+                >
+                    Submit Test
+                </button>
+            </div>
+        </div>
+
+        <!-- Live Progress Bar -->
+        <div class="mt-3">
+            <div class="mb-1 flex justify-between text-xs font-medium text-emerald-800/75">
+                <span x-text="`Question ${currentIndex + 1} of ${questions.length}`"></span>
+                <span x-text="`${Math.round(((currentIndex + 1) / Math.max(1, questions.length)) * 100)}%`"></span>
+            </div>
+            <div class="h-2 w-full overflow-hidden rounded-full bg-emerald-100">
+                <div
+                    class="h-full rounded-full bg-[#059669] transition-all duration-200"
+                    :style="`width: ${((currentIndex + 1) / Math.max(1, questions.length)) * 100}%`"
+                ></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Collapsible Mobile Question Palette -->
+    <div x-show="showMobilePalette" x-cloak class="rounded-2xl border border-[#D1FAE5] bg-white p-4 shadow-sm lg:hidden">
+        <div class="grid grid-cols-6 gap-2 sm:grid-cols-10">
+            <template x-for="(q, idx) in questions" :key="q.id">
+                <button
+                    type="button"
+                    @click="goTo(idx); showMobilePalette = false"
+                    :class="[paletteClass(q), idx === currentIndex ? 'ring-2 ring-[#059669] ring-offset-1' : '']"
+                    class="flex h-9 w-full items-center justify-center rounded-lg border text-xs font-bold transition"
+                    x-text="idx + 1"
+                ></button>
+            </template>
+        </div>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-4">
+        <!-- Main Question Area -->
+        <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm lg:col-span-3">
+            <template x-if="currentQuestion">
+                <div>
+                    <div class="mb-5 flex items-start justify-between gap-4">
+                        <p class="text-base font-semibold leading-relaxed text-[#064E3B]">
+                            <span class="mr-2 text-[#059669]" x-text="`${currentIndex + 1}.`"></span>
+                            <span x-text="currentQuestion.question_text"></span>
+                        </p>
+                        <button
+                            type="button"
+                            @click="toggleReview(currentQuestion.id)"
+                            :class="markedReview[String(currentQuestion.id)] ? 'border-amber-300 bg-amber-100 text-amber-900' : 'border-[#D1FAE5] bg-[#F4FBF7] text-[#064E3B]'"
+                            class="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold transition"
+                            x-text="markedReview[String(currentQuestion.id)] ? '★ Marked' : '☆ Mark for Review'"
+                        ></button>
+                    </div>
+
+                    <div class="space-y-3">
+                        <template x-for="optKey in optionKeys" :key="optKey">
+                            <button
+                                type="button"
+                                @click="selectOption(optKey)"
+                                :class="optionCardClass(optKey)"
+                                class="flex w-full items-start gap-3 rounded-xl border p-4 text-left transition"
+                            >
+                                <span
+                                    :class="optionBadgeClass(optKey)"
+                                    class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
+                                    x-text="optKey"
+                                ></span>
+                                <span class="pt-0.5 text-sm font-medium text-[#064E3B]" x-text="currentQuestion.options[optKey]"></span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <p class="mt-5 text-xs text-emerald-800/60">
+                        Shortcuts: <kbd class="rounded border border-[#D1FAE5] px-1">A</kbd>-<kbd class="rounded border border-[#D1FAE5] px-1">D</kbd> or <kbd class="rounded border border-[#D1FAE5] px-1">1</kbd>-<kbd class="rounded border border-[#D1FAE5] px-1">4</kbd> to answer &middot; <kbd class="rounded border border-[#D1FAE5] px-1">&larr;</kbd> Prev &middot; <kbd class="rounded border border-[#D1FAE5] px-1">&rarr;</kbd> Next
+                    </p>
+                </div>
+            </template>
+
+            <div class="mt-8 flex items-center justify-between border-t border-emerald-100 pt-4">
+                <button
+                    type="button"
+                    @click="prev()"
+                    :disabled="currentIndex === 0"
+                    class="rounded-xl border border-[#D1FAE5] px-4 py-2 text-sm font-semibold text-[#064E3B] hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    &larr; Previous
+                </button>
+                <button
+                    type="button"
+                    @click="next()"
+                    :disabled="currentIndex >= questions.length - 1"
+                    class="rounded-xl bg-[#059669] px-5 py-2 text-sm font-semibold text-white hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    Next &rarr;
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Sidebar: Question Palette -->
+        <aside class="hidden rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm lg:block">
+            <h2 class="mb-3 font-heading text-xs font-bold uppercase tracking-wider text-[#064E3B]">
+                Question Palette
+            </h2>
+            <div class="grid grid-cols-5 gap-2">
+                <template x-for="(q, idx) in questions" :key="q.id">
+                    <button
+                        type="button"
+                        @click="goTo(idx)"
+                        :class="[paletteClass(q), idx === currentIndex ? 'ring-2 ring-[#059669] ring-offset-1' : '']"
+                        class="flex h-9 w-full items-center justify-center rounded-lg border text-xs font-bold transition"
+                        x-text="idx + 1"
+                    ></button>
+                </template>
+            </div>
+
+            <div class="mt-5 space-y-2 border-t border-emerald-100 pt-4 text-xs text-emerald-900/75">
+                <div class="flex items-center gap-2">
+                    <span class="h-3 w-3 rounded border border-[#D1FAE5] bg-white"></span>
+                    <span>Unanswered</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="h-3 w-3 rounded bg-[#059669]"></span>
+                    <span>Answered (<span x-text="answeredCount"></span>)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="h-3 w-3 rounded bg-amber-400"></span>
+                    <span>Marked for Review</span>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Hidden Submission Form -->
+    <form x-ref="submitForm" action="{{ submit_url }}" method="post" class="hidden">
+        {% csrf_token %}
+        <input type="hidden" name="answers_json" :value="JSON.stringify(answers)">
+        <input type="hidden" name="time_taken_seconds" :value="elapsedSeconds">
+        <input type="hidden" name="tab_switch_count" :value="tabSwitchCount">
+    </form>
+
+    <!-- Strict Proctoring Tab-Switch Warning Modal -->
+    <div
+        x-show="showProctorModal"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center bg-red-950/70 px-4 backdrop-blur-sm"
+    >
+        <div class="w-full max-w-md rounded-2xl border-2 border-red-400 bg-white p-6 text-center shadow-2xl">
+            <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-2xl">⚠️</div>
+            <h3 class="mt-3 font-heading text-lg font-extrabold text-red-700">
+                Proctoring Violation Detected!
+            </h3>
+            <p class="mt-2 text-sm text-slate-700">
+                Switching tabs or leaving the exam window is prohibited.
+                <strong class="block mt-1 text-red-700">
+                    Warning <span x-text="tabSwitchCount"></span> of 3 — On your 3rd switch, your exam will be auto-submitted immediately.
+                </strong>
+            </p>
+            <button
+                type="button"
+                @click="showProctorModal = false"
+                class="mt-5 w-full rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700"
+            >
+                Return to Exam
+            </button>
+        </div>
+    </div>
+
+    <!-- Submit Confirmation Modal -->
+    <div
+        x-show="showSubmitModal"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/50 px-4"
+    >
+        <div class="w-full max-w-md rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-xl">
+            <h3 class="font-heading text-lg font-bold text-[#064E3B]">Submit Test?</h3>
+            <p class="mt-2 text-sm text-emerald-900/80">
+                You have answered <strong x-text="answeredCount"></strong> out of
+                <strong x-text="questions.length"></strong> questions.
+                <span x-show="answeredCount < questions.length" class="text-amber-700">
+                    Unanswered questions will be marked incorrect.
+                </span>
+            </p>
+            <div class="mt-6 flex justify-end gap-3">
+                <button
+                    type="button"
+                    @click="showSubmitModal = false"
+                    class="rounded-xl border border-[#D1FAE5] px-4 py-2 text-sm font-medium text-[#064E3B] hover:bg-emerald-50"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    @click="submitTest()"
+                    class="rounded-xl bg-[#059669] px-5 py-2 text-sm font-semibold text-white hover:bg-[#047857]"
+                >
+                    Confirm Submit
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "quiz/_ai_tutor_drawer.html" %}
+
+<script>
+function quizPlayer(totalDurationSeconds, testMode, strictProctoring = false) {
+    return {
+        questions: [],
+        optionKeys: ["A", "B", "C", "D"],
+        currentIndex: 0,
+        answers: {},
+        markedReview: {},
+        mode: testMode,
+        strictProctoring: strictProctoring,
+        tabSwitchCount: 0,
+        showProctorModal: false,
+        _lastViolationTs: 0,
+        remainingSeconds: totalDurationSeconds,
+        elapsedSeconds: 0,
+        showSubmitModal: false,
+        showMobilePalette: false,
+        timerId: null,
+
+        init() {
+            const raw = document.getElementById("quiz-questions-data")?.textContent || "[]";
+            this.questions = JSON.parse(raw);
+
+            const storageKey = `prepmint_test_state_${window.location.pathname}`;
+            try {
+                const saved = JSON.parse(localStorage.getItem(storageKey) || "null");
+                if (saved && Array.isArray(saved.qIds) && saved.qIds.length === this.questions.length) {
+                    this.answers = saved.answers || {};
+                    this.markedReview = saved.markedReview || {};
+                    if (typeof saved.currentIndex === "number" && saved.currentIndex < this.questions.length) {
+                        this.currentIndex = saved.currentIndex;
+                    }
+                    if (typeof saved.remainingSeconds === "number" && saved.remainingSeconds > 0) {
+                        this.remainingSeconds = saved.remainingSeconds;
+                    }
+                    if (typeof saved.elapsedSeconds === "number") {
+                        this.elapsedSeconds = saved.elapsedSeconds;
+                    }
+                }
+            } catch {}
+
+            const persistState = () => {
+                try {
+                    localStorage.setItem(
+                        storageKey,
+                        JSON.stringify({
+                            qIds: this.questions.map((q) => q.id),
+                            answers: this.answers,
+                            markedReview: this.markedReview,
+                            currentIndex: this.currentIndex,
+                            remainingSeconds: this.remainingSeconds,
+                            elapsedSeconds: this.elapsedSeconds,
+                        })
+                    );
+                    localStorage.setItem(
+                        "prepmint_unfinished_test",
+                        JSON.stringify({
+                            title: "{{ arena_title|escapejs }}",
+                            url: window.location.pathname,
+                            answered: Object.keys(this.answers).length,
+                            total: this.questions.length,
+                        })
+                    );
+                } catch {}
+            };
+
+            persistState();
+            if (this.strictProctoring) {
+                const recordViolation = () => {
+                    const now = Date.now();
+                    if (now - this._lastViolationTs < 1200) return;
+                    this._lastViolationTs = now;
+                    this.tabSwitchCount += 1;
+                    persistState();
+                    if (this.tabSwitchCount >= 3) {
+                        this.submitTest();
+                    } else {
+                        this.showProctorModal = true;
+                    }
+                };
+                document.addEventListener("visibilitychange", () => {
+                    if (document.hidden) recordViolation();
+                });
+                window.addEventListener("blur", () => {
+                    recordViolation();
+                });
+            }
+            this.timerId = setInterval(() => {
+                this.elapsedSeconds += 1;
+                if (this.mode === "exam") {
+                    if (this.remainingSeconds > 0) this.remainingSeconds -= 1;
+                    if (this.remainingSeconds <= 0) {
+                        clearInterval(this.timerId);
+                        this.submitTest();
+                        return;
+                    }
+                }
+                if (this.elapsedSeconds % 3 === 0) persistState();
+            }, 1000);
+        },
+
+        get currentQuestion() {
+            return this.questions[this.currentIndex] || null;
+        },
+
+        get answeredCount() {
+            return Object.keys(this.answers).length;
+        },
+
+        selectedForCurrent() {
+            return this.currentQuestion ? this.answers[String(this.currentQuestion.id)] : null;
+        },
+
+        toggleReview(qid) {
+            const k = String(qid);
+            if (this.markedReview[k]) {
+                delete this.markedReview[k];
+            } else {
+                this.markedReview[k] = true;
+            }
+        },
+
+        optionCardClass(optKey) {
+            const chosen = this.selectedForCurrent();
+            if (this.mode === "practice" && chosen && this.currentQuestion?.correct_option) {
+                const correct = this.currentQuestion.correct_option;
+                if (optKey === correct) return "border-[#059669] bg-emerald-50 ring-1 ring-[#059669]";
+                if (optKey === chosen && chosen !== correct) return "border-red-500 bg-red-50 ring-1 ring-red-500";
+                return "border-slate-200 bg-white opacity-75";
+            }
+            if (chosen === optKey) return "border-[#059669] bg-emerald-50 ring-1 ring-[#059669]";
+            return "border-[#D1FAE5] bg-white hover:border-[#059669]/50 hover:bg-[#F4FBF7]";
+        },
+
+        optionBadgeClass(optKey) {
+            const chosen = this.selectedForCurrent();
+            if (this.mode === "practice" && chosen && this.currentQuestion?.correct_option) {
+                const correct = this.currentQuestion.correct_option;
+                if (optKey === correct) return "bg-[#059669] text-white";
+                if (optKey === chosen && chosen !== correct) return "bg-red-600 text-white";
+            }
+            if (chosen === optKey) return "bg-[#059669] text-white";
+            return "bg-emerald-50 text-[#064E3B]";
+        },
+
+        paletteClass(q) {
+            const k = String(q.id);
+            if (this.markedReview[k]) return "border-amber-400 bg-amber-400 text-amber-950";
+            const chosen = this.answers[k];
+            if (!chosen) return "border-[#D1FAE5] bg-white text-[#064E3B] hover:bg-emerald-50";
+            if (this.mode === "practice" && q.correct_option) {
+                return chosen === q.correct_option
+                    ? "border-[#059669] bg-[#059669] text-white"
+                    : "border-red-500 bg-red-500 text-white";
+            }
+            return "border-[#059669] bg-[#059669] text-white";
+        },
+
+        selectOption(optKey) {
+            if (!this.currentQuestion) return;
+            this.answers[String(this.currentQuestion.id)] = optKey;
+        },
+
+        goTo(index) {
+            if (index >= 0 && index < this.questions.length) {
+                this.currentIndex = index;
+            }
+        },
+
+        prev() {
+            this.goTo(this.currentIndex - 1);
+        },
+
+        next() {
+            this.goTo(this.currentIndex + 1);
+        },
+
+        handleKeydown(event) {
+            if (this.showSubmitModal) return;
+            const tag = event.target?.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+            const keyMap = {
+                "1": "A", "a": "A", "A": "A",
+                "2": "B", "b": "B", "B": "B",
+                "3": "C", "c": "C", "C": "C",
+                "4": "D", "d": "D", "D": "D",
+            };
+            if (keyMap[event.key]) {
+                event.preventDefault();
+                this.selectOption(keyMap[event.key]);
+            } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                this.next();
+            } else if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                this.prev();
+            }
+        },
+
+        formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        },
+
+        submitTest() {
+            if (this.timerId) clearInterval(this.timerId);
+            try {
+                localStorage.removeItem(`prepmint_test_state_${window.location.pathname}`);
+                localStorage.removeItem("prepmint_unfinished_test");
+            } catch {}
+            this.$refs.submitForm.submit();
+        },
+    };
+}
+</script>
+{% endblock %}

@@ -1,0 +1,141 @@
+{% extends "base_workspace.html" %}
+{% block title %}User & Audit History | Founder Hub{% endblock %}
+{% block page_title %}User &amp; Audit History{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'founder_overview' %}" class="rounded-xl border border-[#D1FAE5] bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] hover:bg-emerald-50">
+        Analytics &amp; ML
+    </a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-gradient-to-r from-[#064E3B] to-[#047857] p-6 text-white shadow-sm">
+        <div>
+            <h1 class="font-heading text-2xl font-extrabold">🔍 Global User &amp; Faculty Activity Inspector</h1>
+            <p class="mt-1 text-sm text-emerald-100/85">Inspect login telemetry, uploaded PDFs, test attempts, and AuditLog trail for any account.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+            <a href="{% url 'founder_hub' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Overview</a>
+            <a href="{% url 'founder_colleges' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Colleges</a>
+            <a href="{% url 'founder_faculty' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Faculty</a>
+            <a href="{% url 'founder_subjects' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Subjects &amp; 200MB PDF</a>
+            <a href="{% url 'founder_activity' %}" class="rounded-xl bg-white px-3.5 py-2 text-[#064E3B]">Activity Inspector</a>
+        </div>
+    </section>
+
+    <!-- Search & User Selector -->
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <form method="get" class="grid gap-4 sm:grid-cols-12">
+            <div class="sm:col-span-5">
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Search User by Email or Name</label>
+                <input type="search" name="q" value="{{ query }}" placeholder="e.g. @college.edu" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+            </div>
+            <div class="sm:col-span-5">
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Select Account</label>
+                <select name="user_id" onchange="this.form.submit()" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                    {% for u in matched_users %}
+                        <option value="{{ u.id }}" {% if selected_user and u.id == selected_user.id %}selected{% endif %}>
+                            {{ u.email }} ({{ u.profile.role|default:"STUDENT" }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="flex items-end sm:col-span-2">
+                <button type="submit" class="w-full rounded-xl bg-[#059669] px-4 py-2 text-sm font-bold text-white hover:bg-[#047857]">
+                    Inspect
+                </button>
+            </div>
+        </form>
+    </section>
+
+    {% if selected_user %}
+        <!-- User Telemetry Summary -->
+        <section class="grid gap-4 sm:grid-cols-4">
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+                <p class="text-xs font-semibold uppercase text-emerald-800/70">Role &amp; Org</p>
+                <p class="mt-1 font-heading text-lg font-bold text-[#064E3B]">{{ selected_user.profile.role|default:"STUDENT" }}</p>
+                <p class="text-xs text-emerald-700">{{ selected_user.profile.organization.name|default:"Public User" }}</p>
+            </div>
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+                <p class="text-xs font-semibold uppercase text-emerald-800/70">Total Logins</p>
+                <p class="mt-1 font-heading text-2xl font-bold text-[#064E3B]">{{ selected_user.profile.total_logins|default:1 }}</p>
+                <p class="text-xs text-emerald-700">Last active {{ selected_user.profile.last_active_at|timesince }} ago</p>
+            </div>
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+                <p class="text-xs font-semibold uppercase text-emerald-800/70">Tests &amp; Accuracy</p>
+                <p class="mt-1 font-heading text-2xl font-bold text-[#059669]">{{ selected_user.profile.average_accuracy|default:0 }}%</p>
+                <p class="text-xs text-emerald-700">{{ selected_user.profile.total_tests_taken|default:0 }} tests taken</p>
+            </div>
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+                <p class="text-xs font-semibold uppercase text-emerald-800/70">Uploaded PDFs</p>
+                <p class="mt-1 font-heading text-2xl font-bold text-[#064E3B]">{{ user_docs|length }}</p>
+                <p class="text-xs text-emerald-700">{{ selected_user.email }}</p>
+            </div>
+        </section>
+
+        <!-- PDFs & Test Attempts -->
+        <section class="grid gap-6 lg:grid-cols-2">
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+                <h2 class="font-heading text-base font-bold text-[#064E3B]">📄 Uploaded PDFs</h2>
+                <ul class="mt-3 divide-y divide-[#D1FAE5] text-sm">
+                    {% for doc in user_docs %}
+                        <li class="flex items-center justify-between py-2.5">
+                            <span class="font-medium text-[#064E3B]">{{ doc.title }}</span>
+                            <span class="text-xs text-emerald-800/75">{{ doc.status }} • {{ doc.total_questions }} MCQs</span>
+                        </li>
+                    {% empty %}
+                        <li class="py-4 text-xs text-emerald-800/70">No PDFs uploaded.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+                <h2 class="font-heading text-base font-bold text-[#064E3B]">📝 Recent Test Attempts</h2>
+                <ul class="mt-3 divide-y divide-[#D1FAE5] text-sm">
+                    {% for att in user_attempts %}
+                        <li class="flex items-center justify-between py-2.5">
+                            <span class="font-medium text-[#064E3B]">
+                                {% if att.subject %}{{ att.subject.name }}{% elif att.document %}{{ att.document.title }}{% else %}Quiz{% endif %}
+                            </span>
+                            <span class="text-xs font-semibold text-[#059669]">{{ att.net_score }} / {{ att.total_questions }} ({{ att.mode }})</span>
+                        </li>
+                    {% empty %}
+                        <li class="py-4 text-xs text-emerald-800/70">No test attempts recorded.</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </section>
+
+        <!-- AuditLog Trail -->
+        <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+            <div class="border-b border-[#D1FAE5] px-6 py-4">
+                <h2 class="font-heading text-base font-bold text-[#064E3B]">🛡️ Security AuditLog Trail</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-xs">
+                    <thead class="bg-[#F4FBF7] font-bold uppercase text-emerald-900/75">
+                        <tr>
+                            <th class="px-6 py-3">Time</th>
+                            <th class="px-6 py-3">Action</th>
+                            <th class="px-6 py-3">Details</th>
+                            <th class="px-6 py-3">IP</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#D1FAE5]/60">
+                        {% for log in user_audit_logs %}
+                            <tr>
+                                <td class="px-6 py-3">{{ log.created_at|date:"M d, Y H:i" }}</td>
+                                <td class="px-6 py-3 font-bold text-[#047857]">{{ log.action }}</td>
+                                <td class="px-6 py-3 font-mono">{{ log.target_info|default:"—" }}</td>
+                                <td class="px-6 py-3 font-mono">{{ log.ip_address|default:"—" }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="4" class="px-6 py-6 text-center text-emerald-800/70">No audit events for this user.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+</div>
+{% endblock %}

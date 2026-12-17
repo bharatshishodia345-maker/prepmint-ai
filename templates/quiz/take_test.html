@@ -1,0 +1,32 @@
+{% extends "base_workspace.html" %}
+{% load static %}
+{% block title %}Take Test: {{ document.title }}{% endblock %}
+{% block page_title %}{{ document.title }}{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="page-header">
+        <h1>{{ document.title }}</h1>
+        <span id="quiz-progress" class="badge">Question 1 of {{ questions|length }}</span>
+    </div>
+
+    {{ questions_json|json_script:"quiz-questions-data" }}
+
+    <form id="quiz-form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="answers_json" id="answers-json-input" value="{}">
+
+        <div id="quiz-stage" class="question-block"></div>
+
+        <div class="page-header">
+            <div>
+                <button type="button" id="prev-btn" class="btn-primary" disabled>Previous</button>
+                <button type="button" id="next-btn" class="btn-primary">Next</button>
+            </div>
+            <button type="submit" id="submit-btn" class="btn-primary">Submit Test</button>
+        </div>
+    </form>
+</section>
+
+<script src="{% static 'js/quiz_runner.js' %}" defer></script>
+{% endblock %}

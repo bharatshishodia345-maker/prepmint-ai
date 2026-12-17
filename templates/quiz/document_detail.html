@@ -1,0 +1,29 @@
+{% extends "base_workspace.html" %}
+{% block title %}{{ document.title }} | PrepMint AI{% endblock %}
+{% block page_title %}{{ document.title }}{% endblock %}
+
+{% block content %}
+<section class="card">
+    <h1>{{ document.title }}</h1>
+    <p>Status: <span class="badge">{{ document.status }}</span> | Questions: {{ document.total_questions }}</p>
+    {% if document.status == "READY" and questions %}
+        <a href="{% url 'configure_test' document.pk %}" class="btn-primary">Configure &amp; Start Test</a>
+    {% endif %}
+</section>
+
+<section class="card">
+    <h2>Previous Attempts</h2>
+    {% if attempts %}
+        <ul class="item-list">
+            {% for attempt in attempts %}
+                <li class="item-row">
+                    <a href="{% url 'attempt_result' attempt.pk %}">Attempt on {{ attempt.created_at }}</a>
+                    <span>{{ attempt.score }} / {{ attempt.total_questions }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="muted">No attempts yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

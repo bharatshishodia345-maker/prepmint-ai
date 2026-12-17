@@ -1,0 +1,136 @@
+{% extends "base_workspace.html" %}
+{% block title %}Schedule Exam | Faculty Portal{% endblock %}
+{% block page_title %}Schedule Proctored Exam{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'faculty_overview' %}" class="rounded-xl border border-[#D1FAE5] bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] hover:bg-emerald-50">
+        &larr; Faculty Overview
+    </a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Exam Scheduler Form -->
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <h1 class="font-heading text-xl font-bold text-[#064E3B]">📅 Schedule Proctored College Exam</h1>
+        <p class="mt-1 text-xs text-emerald-800/75">
+            Generate a 6-digit Exam PIN for internal sessionals or placement drives with strict tab-switch proctoring.
+        </p>
+
+        {% if subjects %}
+            <form method="post" class="mt-5 grid gap-4 sm:grid-cols-3">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-emerald-900/75">Assigned Subject</label>
+                    <select name="subject_slug" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                        {% for s in subjects %}
+                            <option value="{{ s.slug }}">{{ s.icon }} {{ s.name }} ({{ s.bank_questions.count }} MCQs)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-semibold uppercase text-emerald-900/75">Exam Title</label>
+                    <input name="title" type="text" required placeholder="e.g. Internal Sessional 1 - DBMS" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-emerald-900/75">Question Count</label>
+                    <input name="question_count" type="number" min="1" value="20" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-emerald-900/75">Duration (Minutes)</label>
+                    <input name="duration_minutes" type="number" min="1" value="30" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-emerald-900/75">Negative Marking</label>
+                    <select name="negative_marking" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                        <option value="0.0">No Negative Marking (0)</option>
+                        <option value="0.25">-0.25 Marks</option>
+                        <option value="0.33">-0.33 Marks</option>
+                        <option value="0.5">-0.50 Marks</option>
+                        <option value="1.0">-1.00 Marks</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-emerald-900/75">Start Window</label>
+                    <input name="start_time" type="datetime-local" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-emerald-900/75">End Window</label>
+                    <input name="end_time" type="datetime-local" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                </div>
+                <div class="flex items-end">
+                    <label class="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-xs font-semibold text-[#064E3B]">
+                        <input type="checkbox" name="strict_proctoring" checked class="h-4 w-4 accent-[#059669]">
+                        <span>Strict Tab-Switch Proctoring (Auto-Submit on 3rd switch)</span>
+                    </label>
+                </div>
+                <div class="sm:col-span-3">
+                    <button type="submit" class="rounded-xl bg-[#059669] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#047857]">
+                        📅 Schedule Exam &amp; Generate PIN
+                    </button>
+                </div>
+            </form>
+        {% else %}
+            <p class="mt-4 text-sm text-emerald-800/75">No assigned subjects yet.</p>
+        {% endif %}
+    </section>
+
+    <!-- Scheduled Exams & Official Marks Sheet Export -->
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="border-b border-[#D1FAE5] px-6 py-4">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">📋 Scheduled Exams &amp; Official Marks Sheets</h2>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-sm">
+                <thead class="bg-[#F4FBF7] text-xs font-bold uppercase tracking-wider text-emerald-900/75">
+                    <tr>
+                        <th class="px-6 py-3">Exam Title</th>
+                        <th class="px-6 py-3">Exam PIN</th>
+                        <th class="px-6 py-3">Window</th>
+                        <th class="px-6 py-3">Proctoring</th>
+                        <th class="px-6 py-3">Submissions</th>
+                        <th class="px-6 py-3">Marks Sheet</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#D1FAE5]/60 bg-white">
+                    {% for exam in exams %}
+                        <tr>
+                            <td class="px-6 py-3.5">
+                                <p class="font-bold text-[#064E3B]">{{ exam.title }}</p>
+                                <p class="text-xs text-emerald-800/75">{{ exam.subject.name }} • {{ exam.question_count }} Qs • {{ exam.duration_minutes }}m</p>
+                            </td>
+                            <td class="px-6 py-3.5">
+                                <span class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1 font-mono text-sm font-extrabold tracking-widest text-amber-900">
+                                    {{ exam.exam_pin }}
+                                </span>
+                            </td>
+                            <td class="px-6 py-3.5 text-xs text-emerald-800/80">
+                                {{ exam.start_time|date:"M d, H:i" }} &rarr; {{ exam.end_time|date:"M d, H:i" }}
+                            </td>
+                            <td class="px-6 py-3.5 text-xs font-semibold">
+                                {% if exam.strict_proctoring %}
+                                    <span class="rounded-full bg-red-50 px-2.5 py-0.5 text-red-700">Strict Guard ON</span>
+                                {% else %}
+                                    <span class="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">Standard</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-3.5 font-bold text-[#059669]">{{ exam.attempt_count }}</td>
+                            <td class="px-6 py-3.5">
+                                <a
+                                    href="{% url 'faculty_export_exam_marks' exam.id %}"
+                                    class="inline-flex items-center gap-1.5 rounded-xl bg-[#064E3B] px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-950"
+                                >
+                                    📥 Export Official Marks Sheet (CSV)
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-8 text-center text-sm text-emerald-800/70">No exams scheduled yet.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

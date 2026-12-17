@@ -1,0 +1,70 @@
+{% extends "base_workspace.html" %}
+{% block title %}Subjects & Mega-PDF | Founder Hub{% endblock %}
+{% block page_title %}Subjects &amp; Mega-PDF{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'subjects_list' %}" class="rounded-xl border border-[#D1FAE5] bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] hover:bg-emerald-50">
+        View Public Bank
+    </a>
+{% endblock %}
+
+{% block content %}
+<div x-data="{ uploading: false }" class="space-y-8">
+    <div x-show="uploading" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/60 px-4 backdrop-blur-sm">
+        <div class="w-full max-w-md rounded-2xl border border-[#D1FAE5] bg-white p-8 text-center shadow-2xl">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">🛡️ Bulk Extracting 200MB Mega-PDF...</h2>
+            <p class="mt-1.5 text-sm text-emerald-800/75">Processing in 10-page chunks with rate-limit backoff and SHA-256 deduplication.</p>
+        </div>
+    </div>
+
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-gradient-to-r from-[#064E3B] to-[#047857] p-6 text-white shadow-sm">
+        <div>
+            <h1 class="font-heading text-2xl font-extrabold">📚 Subjects &amp; 200 MB Mega-PDF Uploader</h1>
+            <p class="mt-1 text-sm text-emerald-100/85">Seed global or college subject banks with up to 200 MB / 200-page PDFs.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+            <a href="{% url 'founder_hub' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Overview</a>
+            <a href="{% url 'founder_colleges' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Colleges</a>
+            <a href="{% url 'founder_faculty' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Faculty</a>
+            <a href="{% url 'founder_subjects' %}" class="rounded-xl bg-white px-3.5 py-2 text-[#064E3B]">Subjects &amp; 200MB PDF</a>
+            <a href="{% url 'founder_activity' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Activity Inspector</a>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <form method="post" action="{% url 'founder_bulk_upload' %}" enctype="multipart/form-data" @submit="uploading = true" class="grid gap-4 md:grid-cols-12">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="founder_subjects">
+            <div class="md:col-span-4">
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Existing Subject</label>
+                <select name="subject_id" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-sm text-[#064E3B]">
+                    <option value="">— Select existing subject —</option>
+                    {% for subj in subjects %}
+                        <option value="{{ subj.id }}">{{ subj.icon }} {{ subj.name }} ({{ subj.question_count }} MCQs)</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="md:col-span-4">
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Or Create New Subject</label>
+                <input name="new_subject_name" type="text" placeholder="e.g. SSC CGL Tier-2 Maths" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-sm text-[#064E3B]">
+            </div>
+            <div class="md:col-span-4">
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Category</label>
+                <select name="category" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-sm text-[#064E3B]">
+                    {% for value, label in categories %}
+                        <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="md:col-span-8">
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Mega-PDF File (Max 200 MB, 200 Pages)</label>
+                <input name="pdf_file" type="file" accept="application/pdf,.pdf" required class="mt-1 block w-full rounded-xl border border-dashed border-[#059669]/40 bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] file:mr-4 file:rounded-lg file:border-0 file:bg-[#059669] file:px-4 file:py-1.5 file:text-xs file:font-semibold file:text-white">
+            </div>
+            <div class="flex items-end md:col-span-4">
+                <button type="submit" class="w-full rounded-xl bg-[#059669] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]">
+                    🚀 Extract &amp; Publish to Bank
+                </button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

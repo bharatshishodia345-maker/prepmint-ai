@@ -1,0 +1,107 @@
+{% extends "base_workspace.html" %}
+{% block title %}Add Questions | Faculty Portal{% endblock %}
+{% block page_title %}Add Questions{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'faculty_students_overview' %}" class="rounded-xl border border-[#D1FAE5] bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] hover:bg-emerald-50">
+        Manage Students &rarr;
+    </a>
+{% endblock %}
+
+{% block content %}
+<div x-data="{ studioTab: 'pdf', uploading: false }" class="space-y-8">
+    <div x-show="uploading" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/60 px-4 backdrop-blur-sm">
+        <div class="w-full max-w-md rounded-2xl border border-[#D1FAE5] bg-white p-8 text-center shadow-2xl">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">✨ Extracting MCQs into Subject Bank...</h2>
+            <p class="mt-1.5 text-sm text-emerald-800/75">Processing up to 100 MB in 10-page chunks.</p>
+        </div>
+    </div>
+
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <div>
+            <a href="{% url 'faculty_hub' %}" class="text-xs font-semibold text-[#059669] hover:underline">&larr; Back to Faculty Overview</a>
+            <h1 class="mt-1 font-heading text-2xl font-bold text-[#064E3B]">🎓 Faculty Content Studio</h1>
+            <p class="mt-1 text-sm text-emerald-800/75">Extract MCQs from course PDFs (100 MB) or author questions manually.</p>
+        </div>
+        {% if subjects %}
+            <form method="get" class="flex items-center gap-2">
+                <select name="subject" onchange="this.form.submit()" class="rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm font-semibold text-[#064E3B]">
+                    {% for s in subjects %}
+                        <option value="{{ s.slug }}" {% if selected_subject and s.slug == selected_subject.slug %}selected{% endif %}>
+                            {{ s.icon }} {{ s.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </form>
+        {% endif %}
+    </section>
+
+    {% if selected_subject %}
+        <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+            <div class="inline-flex rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] p-1">
+                <button type="button" @click="studioTab = 'pdf'" :class="studioTab === 'pdf' ? 'bg-[#059669] text-white' : 'text-[#064E3B]'" class="rounded-lg px-4 py-1.5 text-xs font-bold transition">
+                    ✨ Tab 1: AI PDF Extractor (100 MB)
+                </button>
+                <button type="button" @click="studioTab = 'manual'" :class="studioTab === 'manual' ? 'bg-[#059669] text-white' : 'text-[#064E3B]'" class="rounded-lg px-4 py-1.5 text-xs font-bold transition">
+                    ✍️ Tab 2: Manual MCQ Creator
+                </button>
+            </div>
+
+            <form
+                x-show="studioTab === 'pdf'"
+                method="post"
+                action="{% url 'faculty_upload_pdf' selected_subject.slug %}"
+                enctype="multipart/form-data"
+                @submit="uploading = true"
+                class="mt-5 flex flex-wrap items-end gap-4 rounded-xl border border-dashed border-[#059669]/40 bg-[#F4FBF7] p-6"
+            >
+                {% csrf_token %}
+                <div class="min-w-[240px] flex-1">
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">
+                        Course PDF for {{ selected_subject.name }}
+                    </label>
+                    <input type="file" name="pdf_file" accept="application/pdf,.pdf" required class="mt-2 block w-full text-sm text-[#064E3B] file:mr-4 file:rounded-lg file:border-0 file:bg-[#059669] file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white">
+                </div>
+                <button type="submit" class="rounded-xl bg-[#059669] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]">
+                    🚀 Extract MCQs
+                </button>
+            </form>
+
+            <form
+                x-show="studioTab === 'manual'"
+                x-cloak
+                method="post"
+                action="{% url 'faculty_add_question' selected_subject.slug %}"
+                class="mt-5 space-y-4 rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] p-6"
+            >
+                {% csrf_token %}
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Question Text</label>
+                    <textarea name="question_text" rows="2" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-white px-3.5 py-2 text-sm text-[#064E3B]"></textarea>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <input type="text" name="option_a" placeholder="Option A" required class="rounded-xl border border-[#D1FAE5] bg-white px-3 py-2 text-sm text-[#064E3B]">
+                    <input type="text" name="option_b" placeholder="Option B" required class="rounded-xl border border-[#D1FAE5] bg-white px-3 py-2 text-sm text-[#064E3B]">
+                    <input type="text" name="option_c" placeholder="Option C" required class="rounded-xl border border-[#D1FAE5] bg-white px-3 py-2 text-sm text-[#064E3B]">
+                    <input type="text" name="option_d" placeholder="Option D" required class="rounded-xl border border-[#D1FAE5] bg-white px-3 py-2 text-sm text-[#064E3B]">
+                </div>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    <select name="correct_option" required class="rounded-xl border border-[#D1FAE5] bg-white px-3 py-2 text-sm text-[#064E3B]">
+                        <option value="A">Correct: A</option>
+                        <option value="B">Correct: B</option>
+                        <option value="C">Correct: C</option>
+                        <option value="D">Correct: D</option>
+                    </select>
+                    <input type="text" name="explanation" placeholder="Explanation (optional)" class="sm:col-span-2 rounded-xl border border-[#D1FAE5] bg-white px-3 py-2 text-sm text-[#064E3B]">
+                </div>
+                <button type="submit" class="rounded-xl bg-[#059669] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]">
+                    + Save Question to {{ selected_subject.name }}
+                </button>
+            </form>
+        </section>
+    {% else %}
+        <div class="rounded-2xl border border-[#D1FAE5] bg-white p-10 text-center text-sm text-emerald-800/75">
+            No college subjects assigned to your account yet.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

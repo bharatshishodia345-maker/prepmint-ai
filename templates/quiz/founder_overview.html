@@ -1,0 +1,483 @@
+{% extends "base_workspace.html" %}
+{% block title %}Analytics & ML | Founder Hub{% endblock %}
+{% block page_title %}Analytics &amp; ML{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'founder_export_ml_csv' %}" class="rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#047857]">
+        📥 Export ML CSV
+    </a>
+{% endblock %}
+
+{% block content %}
+<div x-data="{ uploading: false }" class="space-y-8">
+    <!-- Loading Overlay for 200MB Mega-PDF Bulk Extraction -->
+    <div
+        x-show="uploading"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/60 px-4 backdrop-blur-sm"
+    >
+        <div class="w-full max-w-md rounded-2xl border border-[#D1FAE5] bg-white p-8 text-center shadow-2xl">
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-[#059669]">
+                <svg class="h-7 w-7 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+            </div>
+            <h2 class="mt-4 font-heading text-lg font-bold text-[#064E3B]">
+                🛡️ Bulk Extracting Mega-PDF to Subject Bank...
+            </h2>
+            <p class="mt-1.5 text-sm text-emerald-800/75">
+                Processing in 10-page chunks via Gemini 3.5 Flash-Lite with rate-limit backoff and SHA-256 deduplication. Please keep this tab open.
+            </p>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-gradient-to-r from-[#064E3B] via-[#065F46] to-[#047857] p-6 text-white shadow-lg">
+        <div>
+            <div class="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-400/20 px-3 py-1 text-xs font-bold text-amber-200">
+                <span>🛡️ Super-Admin Control Center</span>
+                <span>•</span>
+                <span>200 MB / 200 Pages Unlocked</span>
+            </div>
+            <h1 class="mt-2.5 font-heading text-2xl font-extrabold tracking-tight sm:text-3xl">
+                Founder Hub &amp; ML Telemetry
+            </h1>
+            <p class="mt-1 text-sm text-emerald-100/85">
+                Monitor user engagement, export ML churn datasets, and bulk-seed public Subject Bank MCQs.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{% url 'founder_hub' %}" class="rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-[#064E3B]">Overview</a>
+            <a href="{% url 'founder_colleges' %}" class="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20">Colleges</a>
+            <a href="{% url 'founder_faculty' %}" class="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20">Faculty</a>
+            <a href="{% url 'founder_subjects' %}" class="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20">Subjects &amp; 200MB PDF</a>
+            <a href="{% url 'founder_activity' %}" class="rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20">Activity Inspector</a>
+            <a
+                href="{% url 'founder_export_ml_csv' %}"
+                class="inline-flex items-center gap-2 rounded-xl bg-amber-300 px-4 py-2 text-xs font-bold text-amber-950 shadow-sm transition hover:bg-amber-200"
+            >
+                📥 Export User Telemetry CSV (for ML)
+            </a>
+        </div>
+    </section>
+
+    <!-- Top KPI Cards -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800/70">Total Registered Users</p>
+            <p class="mt-2 font-heading text-3xl font-extrabold text-[#064E3B]">{{ total_users }}</p>
+            <p class="mt-1 text-xs text-emerald-700/80">All accounts with ML profiles</p>
+        </div>
+
+        <div class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800/70">Active Users</p>
+            <p class="mt-2 font-heading text-3xl font-extrabold text-[#059669]">{{ active_24h }} <span class="text-base font-semibold text-emerald-800/70">/ 24h</span></p>
+            <p class="mt-1 text-xs font-medium text-emerald-800/80">{{ active_7d }} active in last 7 days</p>
+        </div>
+
+        <div class="rounded-2xl border border-red-200 bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-red-700/80">Dormant / Churn Risk</p>
+            <p class="mt-2 font-heading text-3xl font-extrabold text-red-600">{{ churn_risk_count }}</p>
+            <p class="mt-1 text-xs text-red-700/75">Inactive &gt; 7 days</p>
+        </div>
+
+        <div class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800/70">Public Bank MCQs</p>
+            <p class="mt-2 font-heading text-3xl font-extrabold text-[#064E3B]">{{ total_bank_questions }}</p>
+            <p class="mt-1 text-xs text-emerald-800/80">
+                Govt: <span class="font-bold text-[#059669]">{{ govt_bank_questions }}</span> • Tech: <span class="font-bold text-[#059669]">{{ tech_bank_questions }}</span>
+            </p>
+        </div>
+    </section>
+
+    <!-- Newly Provisioned Faculty Credentials Alert -->
+    {% if provisioned_faculty_creds %}
+        <section class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-6 shadow-sm">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <span class="rounded-full bg-amber-200 px-3 py-0.5 text-xs font-bold uppercase text-amber-900">
+                        🔑 New Faculty Credentials Generated
+                    </span>
+                    <h2 class="mt-2 font-heading text-lg font-bold text-[#064E3B]">
+                        Share these one-time login credentials with {{ provisioned_faculty_creds.email }}
+                    </h2>
+                    <div class="mt-3 flex flex-wrap gap-4 text-sm text-[#064E3B]">
+                        <p><span class="font-semibold">Email:</span> <code class="rounded bg-white px-2 py-0.5 font-mono font-bold">{{ provisioned_faculty_creds.email }}</code></p>
+                        <p><span class="font-semibold">Temporary Password:</span> <code class="rounded bg-white px-2 py-0.5 font-mono font-bold text-red-700">{{ provisioned_faculty_creds.temp_password }}</code></p>
+                        <p><span class="font-semibold">College:</span> {{ provisioned_faculty_creds.org_name }}</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    {% endif %}
+
+    <!-- College License Manager & One-Click Faculty Provisioning -->
+    <section class="grid gap-6 lg:grid-cols-2">
+        <!-- College License Manager Card -->
+        <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+                🏛️ College License Manager
+            </h2>
+            <p class="mt-0.5 text-xs text-emerald-800/75">
+                Issue campus licenses with student seat caps and expiration dates.
+            </p>
+
+            <form method="post" action="{% url 'founder_create_license' %}" class="mt-4 grid gap-3 sm:grid-cols-3">
+                {% csrf_token %}
+                <div class="sm:col-span-3">
+                    <label for="org_name" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">College / Institute Name</label>
+                    <input id="org_name" name="name" type="text" required placeholder="e.g. MIT Institute of Technology" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                </div>
+                <div>
+                    <label for="org_max_students" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Max Students</label>
+                    <input id="org_max_students" name="max_students" type="number" min="1" value="500" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                </div>
+                <div>
+                    <label for="org_valid_until" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Valid Until</label>
+                    <input id="org_valid_until" name="valid_until" type="date" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                </div>
+                <div class="flex items-end">
+                    <button type="submit" class="w-full rounded-xl bg-[#059669] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#047857]">
+                        + Grant License
+                    </button>
+                </div>
+            </form>
+
+            <div class="mt-5 divide-y divide-[#D1FAE5] border-t border-[#D1FAE5]">
+                {% for org in organizations %}
+                    <div class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                        <div>
+                            <p class="font-bold text-[#064E3B]">{{ org.name }} <span class="text-xs font-normal text-emerald-700">({{ org.code }})</span></p>
+                            <p class="text-xs text-emerald-800/75">
+                                Seats: <span class="font-semibold text-[#059669]">{{ org.student_count }} / {{ org.max_students }}</span> • Valid until {{ org.valid_until|date:"M d, Y" }}
+                            </p>
+                        </div>
+                        <form method="post" action="{% url 'founder_toggle_license' org.id %}">
+                            {% csrf_token %}
+                            <button
+                                type="submit"
+                                class="rounded-full border px-3 py-1 text-xs font-bold transition {% if org.is_active %}border-emerald-200 bg-emerald-50 text-[#047857] hover:bg-red-50 hover:text-red-700{% else %}border-red-200 bg-red-50 text-red-700 hover:bg-emerald-50 hover:text-[#047857]{% endif %}"
+                            >
+                                {% if org.is_active %}Active (Click to Suspend){% else %}Suspended (Activate){% endif %}
+                            </button>
+                        </form>
+                    </div>
+                {% empty %}
+                    <p class="py-4 text-xs text-emerald-800/65">No college licenses issued yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- One-Click Faculty Provisioning Form -->
+        <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+                🎓 One-Click Faculty Provisioning
+            </h2>
+            <p class="mt-0.5 text-xs text-emerald-800/75">
+                Create or upgrade a Faculty account, bind to a College, and assign subjects.
+            </p>
+
+            <form method="post" action="{% url 'founder_provision_faculty' %}" class="mt-4 space-y-3">
+                {% csrf_token %}
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="fac_name" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Faculty Name</label>
+                        <input id="fac_name" name="full_name" type="text" placeholder="Dr. Ananya Sharma" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="fac_email" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Faculty Email</label>
+                        <input id="fac_email" name="email" type="email" required placeholder="ananya@college.edu" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="fac_org" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">College (Organization)</label>
+                    <select id="fac_org" name="organization_id" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                        <option value="">— Select College License —</option>
+                        {% for org in organizations %}
+                            <option value="{{ org.id }}">{{ org.name }} ({{ org.code }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="fac_subjects" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Assign Existing Subjects (Ctrl/Cmd + Click)</label>
+                    <select id="fac_subjects" name="subject_ids" multiple size="3" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3 py-1.5 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                        {% for subj in subjects %}
+                            <option value="{{ subj.id }}">{{ subj.name }}{% if subj.organization %} ({{ subj.organization.code }}){% endif %}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="fac_new_subj" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Or Create New College Subject</label>
+                        <input id="fac_new_subj" name="new_subject_name" type="text" placeholder="e.g. CS-301 Compiler Design" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="fac_cat" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Category</label>
+                        <select id="fac_cat" name="category" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none">
+                            {% for value, label in categories %}
+                                <option value="{{ value }}" {% if value == 'TECHNICAL' %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full rounded-xl bg-[#064E3B] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-950">
+                    🎓 Provision Faculty &amp; Assign Subjects
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Faculty & College Telemetry Table -->
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="border-b border-[#D1FAE5] px-6 py-4">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+                🎓 Faculty &amp; College Telemetry
+            </h2>
+            <p class="text-xs text-emerald-800/70">Assigned subjects, question bank contributions, enrolled students, and activity.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-sm">
+                <thead class="bg-[#F4FBF7] text-xs font-bold uppercase tracking-wider text-emerald-900/75">
+                    <tr>
+                        <th class="px-6 py-3">Faculty</th>
+                        <th class="px-6 py-3">College</th>
+                        <th class="px-6 py-3">Assigned Subjects</th>
+                        <th class="px-6 py-3">MCQs Added</th>
+                        <th class="px-6 py-3">Enrolled Students</th>
+                        <th class="px-6 py-3">Last Active</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#D1FAE5]/60 bg-white">
+                    {% for f in faculty_rows %}
+                        <tr class="hover:bg-[#F4FBF7]/70">
+                            <td class="px-6 py-3.5">
+                                <p class="font-semibold text-[#064E3B]">{{ f.full_name }}</p>
+                                <p class="text-xs text-emerald-800/70">{{ f.email }}</p>
+                            </td>
+                            <td class="px-6 py-3.5 font-medium text-[#064E3B]">{{ f.organization_name }}</td>
+                            <td class="px-6 py-3.5 text-xs text-emerald-900">
+                                {% if f.assigned_subjects %}{{ f.assigned_subjects|join:", " }}{% else %}—{% endif %}
+                            </td>
+                            <td class="px-6 py-3.5 font-bold text-[#059669]">{{ f.total_mcqs }}</td>
+                            <td class="px-6 py-3.5 font-bold text-[#064E3B]">{{ f.enrolled_students_count }}</td>
+                            <td class="px-6 py-3.5 text-emerald-800/75">{{ f.last_active_at|timesince }} ago</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-6 text-center text-xs text-emerald-800/70">No faculty accounts provisioned yet.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Admin 200MB Mega-PDF Upload Card -->
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+                    📚 Admin 200 MB / 200-Page Mega-PDF Bulk Uploader
+                </h2>
+                <p class="mt-0.5 text-sm text-emerald-800/75">
+                    Extracts MCQs in 10-page chunks, deduplicates via SHA-256, and publishes directly to the public Subject Bank. Temp PDFs are deleted immediately.
+                </p>
+            </div>
+            <span class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-[#059669]">
+                Unlimited Daily Quota
+            </span>
+        </div>
+
+        <form
+            method="post"
+            action="{% url 'founder_bulk_upload' %}"
+            enctype="multipart/form-data"
+            @submit="uploading = true"
+            class="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12"
+        >
+            {% csrf_token %}
+            <div class="md:col-span-4">
+                <label for="subject_id" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">
+                    Existing Subject
+                </label>
+                <select
+                    id="subject_id"
+                    name="subject_id"
+                    class="mt-1.5 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none"
+                >
+                    <option value="">— Select existing subject —</option>
+                    {% for subj in subjects %}
+                        <option value="{{ subj.id }}">
+                            {{ subj.icon }} {{ subj.name }} ({{ subj.question_count }} MCQs)
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="md:col-span-4">
+                <label for="new_subject_name" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">
+                    Or Create New Subject
+                </label>
+                <input
+                    id="new_subject_name"
+                    name="new_subject_name"
+                    type="text"
+                    placeholder="e.g. SSC CGL Tier-2 Maths"
+                    class="mt-1.5 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-sm text-[#064E3B] placeholder:text-emerald-800/40 focus:border-[#059669] focus:outline-none"
+                >
+            </div>
+
+            <div class="md:col-span-4">
+                <label for="category" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">
+                    Exam Category (for New Subject)
+                </label>
+                <select
+                    id="category"
+                    name="category"
+                    class="mt-1.5 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-sm text-[#064E3B] focus:border-[#059669] focus:outline-none"
+                >
+                    {% for value, label in categories %}
+                        <option value="{{ value }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="md:col-span-8">
+                <label for="pdf_file" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">
+                    Mega-PDF File (Max 200 MB, 200 Pages)
+                </label>
+                <input
+                    id="pdf_file"
+                    name="pdf_file"
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    required
+                    class="mt-1.5 block w-full rounded-xl border border-dashed border-[#059669]/40 bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B] file:mr-4 file:rounded-lg file:border-0 file:bg-[#059669] file:px-4 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-[#047857]"
+                >
+            </div>
+
+            <div class="flex items-end md:col-span-4">
+                <button
+                    type="submit"
+                    class="w-full rounded-xl bg-[#059669] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#047857]"
+                >
+                    🚀 Extract &amp; Publish to Bank
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- User Activity & ML Segmentation Table -->
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D1FAE5] px-6 py-4">
+            <div>
+                <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+                    📊 User Activity &amp; ML Engagement Segmentation
+                </h2>
+                <p class="text-xs text-emerald-800/70">
+                    Real-time churn risk and engagement tiers computed from UserProfile telemetry.
+                </p>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-sm">
+                <thead class="bg-[#F4FBF7] text-xs font-bold uppercase tracking-wider text-emerald-900/75">
+                    <tr>
+                        <th class="px-6 py-3.5">Email</th>
+                        <th class="px-6 py-3.5">Joined</th>
+                        <th class="px-6 py-3.5">Last Active</th>
+                        <th class="px-6 py-3.5">Tests Taken</th>
+                        <th class="px-6 py-3.5">Avg Accuracy</th>
+                        <th class="px-6 py-3.5">ML Engagement Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#D1FAE5]/60 bg-white">
+                    {% for row in user_rows %}
+                        <tr class="transition hover:bg-[#F4FBF7]/70">
+                            <td class="whitespace-nowrap px-6 py-3.5 font-medium text-[#064E3B]">
+                                {{ row.email }}
+                            </td>
+                            <td class="whitespace-nowrap px-6 py-3.5 text-emerald-800/80">
+                                {{ row.date_joined|date:"M d, Y" }}
+                            </td>
+                            <td class="whitespace-nowrap px-6 py-3.5 text-emerald-800/80">
+                                {{ row.last_active_at|timesince }} ago
+                            </td>
+                            <td class="whitespace-nowrap px-6 py-3.5 font-semibold text-[#064E3B]">
+                                {{ row.total_tests }}
+                            </td>
+                            <td class="whitespace-nowrap px-6 py-3.5 font-semibold text-[#059669]">
+                                {{ row.avg_accuracy }}%
+                            </td>
+                            <td class="whitespace-nowrap px-6 py-3.5">
+                                <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold {{ row.badge_css }}">
+                                    {{ row.badge_text }}
+                                </span>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-8 text-center text-sm text-emerald-800/70">
+                                No users found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Recent Security & Activity Audit Log -->
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="border-b border-[#D1FAE5] px-6 py-4">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+                🛡️ Recent Security &amp; Activity Audit Log
+            </h2>
+            <p class="text-xs text-emerald-800/70">Latest 15 administrative, licensing, faculty provisioning, and student enrollment events.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-sm">
+                <thead class="bg-[#F4FBF7] text-xs font-bold uppercase tracking-wider text-emerald-900/75">
+                    <tr>
+                        <th class="px-6 py-3">Time</th>
+                        <th class="px-6 py-3">Action</th>
+                        <th class="px-6 py-3">Actor</th>
+                        <th class="px-6 py-3">Organization</th>
+                        <th class="px-6 py-3">Details</th>
+                        <th class="px-6 py-3">IP</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#D1FAE5]/60 bg-white">
+                    {% for log in audit_logs %}
+                        <tr class="hover:bg-[#F4FBF7]/70">
+                            <td class="whitespace-nowrap px-6 py-3 text-xs text-emerald-800/75">{{ log.created_at|timesince }} ago</td>
+                            <td class="whitespace-nowrap px-6 py-3">
+                                <span class="rounded-full border border-[#D1FAE5] bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-[#047857]">
+                                    {{ log.action }}
+                                </span>
+                            </td>
+                            <td class="whitespace-nowrap px-6 py-3 text-xs font-medium text-[#064E3B]">
+                                {% if log.actor %}{{ log.actor.email }}{% else %}System{% endif %}
+                            </td>
+                            <td class="whitespace-nowrap px-6 py-3 text-xs text-emerald-800/80">
+                                {% if log.organization %}{{ log.organization.name }}{% else %}—{% endif %}
+                            </td>
+                            <td class="px-6 py-3 font-mono text-xs text-emerald-900/80">{{ log.target_info|default:"—" }}</td>
+                            <td class="whitespace-nowrap px-6 py-3 font-mono text-xs text-emerald-800/70">{{ log.ip_address|default:"—" }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-6 text-center text-xs text-emerald-800/70">No audit events recorded yet.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

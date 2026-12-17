@@ -1,0 +1,118 @@
+{% extends "base_workspace.html" %}
+{% block title %}Faculty Accounts | Founder Hub{% endblock %}
+{% block page_title %}Faculty Accounts{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'founder_colleges' %}" class="rounded-xl border border-[#D1FAE5] bg-white px-4 py-2 text-xs font-semibold text-[#064E3B] hover:bg-emerald-50">
+        College Licenses
+    </a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-gradient-to-r from-[#064E3B] to-[#047857] p-6 text-white shadow-sm">
+        <div>
+            <h1 class="font-heading text-2xl font-extrabold">🎓 Faculty Provisioning &amp; Telemetry</h1>
+            <p class="mt-1 text-sm text-emerald-100/85">Provision faculty accounts, assign college subjects, and track output.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+            <a href="{% url 'founder_hub' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Overview</a>
+            <a href="{% url 'founder_colleges' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Colleges</a>
+            <a href="{% url 'founder_faculty' %}" class="rounded-xl bg-white px-3.5 py-2 text-[#064E3B]">Faculty</a>
+            <a href="{% url 'founder_subjects' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Subjects &amp; 200MB PDF</a>
+            <a href="{% url 'founder_activity' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Activity Inspector</a>
+        </div>
+    </section>
+
+    {% if provisioned_faculty_creds %}
+        <section class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-6 shadow-sm">
+            <span class="rounded-full bg-amber-200 px-3 py-0.5 text-xs font-bold uppercase text-amber-900">🔑 New Faculty Credentials Generated</span>
+            <p class="mt-2 text-sm text-[#064E3B]">
+                Email: <code class="rounded bg-white px-2 py-0.5 font-mono font-bold">{{ provisioned_faculty_creds.email }}</code> •
+                Temp Password: <code class="rounded bg-white px-2 py-0.5 font-mono font-bold text-red-700">{{ provisioned_faculty_creds.temp_password }}</code> •
+                College: <strong>{{ provisioned_faculty_creds.org_name }}</strong>
+            </p>
+        </section>
+    {% endif %}
+
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <h2 class="font-heading text-lg font-bold text-[#064E3B]">+ Provision Faculty &amp; Assign Subjects</h2>
+        <form method="post" action="{% url 'founder_provision_faculty' %}" class="mt-4 grid gap-4 sm:grid-cols-2">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="founder_faculty">
+            <div>
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Faculty Name</label>
+                <input name="full_name" type="text" placeholder="Dr. Ananya Sharma" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Faculty Email</label>
+                <input name="email" type="email" required placeholder="ananya@college.edu" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">College (Organization)</label>
+                <select name="organization_id" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                    <option value="">— Select College —</option>
+                    {% for org in organizations %}
+                        <option value="{{ org.id }}">{{ org.name }} ({{ org.code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Assign Existing Subjects</label>
+                <select name="subject_ids" multiple size="3" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3 py-1.5 text-sm text-[#064E3B]">
+                    {% for subj in subjects %}
+                        <option value="{{ subj.id }}">{{ subj.name }}{% if subj.organization %} ({{ subj.organization.code }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Or Create New College Subject</label>
+                <input name="new_subject_name" type="text" placeholder="e.g. Cloud Foundation" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase text-emerald-900/75">Category</label>
+                <select name="category" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+                    {% for value, label in categories %}
+                        <option value="{{ value }}" {% if value == 'TECHNICAL' %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <button type="submit" class="rounded-xl bg-[#059669] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]">
+                    Provision Faculty &amp; Assign
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-sm">
+                <thead class="bg-[#F4FBF7] text-xs font-bold uppercase tracking-wider text-emerald-900/75">
+                    <tr>
+                        <th class="px-6 py-3">Faculty</th>
+                        <th class="px-6 py-3">College</th>
+                        <th class="px-6 py-3">Assigned Subjects</th>
+                        <th class="px-6 py-3">MCQs</th>
+                        <th class="px-6 py-3">Students</th>
+                        <th class="px-6 py-3">Last Active</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#D1FAE5]/60 bg-white">
+                    {% for f in faculty_rows %}
+                        <tr>
+                            <td class="px-6 py-3.5"><p class="font-semibold text-[#064E3B]">{{ f.full_name }}</p><p class="text-xs text-emerald-800/70">{{ f.email }}</p></td>
+                            <td class="px-6 py-3.5 font-medium text-[#064E3B]">{{ f.organization_name }}</td>
+                            <td class="px-6 py-3.5 text-xs">{{ f.assigned_subjects|join:", "|default:"—" }}</td>
+                            <td class="px-6 py-3.5 font-bold text-[#059669]">{{ f.total_mcqs }}</td>
+                            <td class="px-6 py-3.5 font-bold text-[#064E3B]">{{ f.enrolled_students_count }}</td>
+                            <td class="px-6 py-3.5 text-xs text-emerald-800/75">{{ f.last_active_at|timesince }} ago</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="6" class="px-6 py-8 text-center text-xs text-emerald-800/70">No faculty provisioned yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

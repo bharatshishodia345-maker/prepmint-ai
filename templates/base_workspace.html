@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PrepMint AI{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #F4FBF7;
+            color: #064E3B;
+        }
+        h1, h2, h3, h4, .font-heading {
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        }
+    </style>
+</head>
+<body
+    x-data="workspaceShell()"
+    x-init="init()"
+    @mousemove.window="touchActivity()"
+    @keydown.window="touchActivity()"
+    @click.window="touchActivity()"
+    class="min-h-screen bg-[#F4FBF7] text-[#064E3B] antialiased selection:bg-emerald-200 selection:text-emerald-950"
+>
+    <!-- 28-Minute Idle Warning Toast -->
+    <div
+        x-show="showIdleWarning"
+        x-cloak
+        class="fixed bottom-5 right-5 z-50 flex max-w-sm items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 shadow-xl"
+    >
+        <div class="flex items-center gap-2">
+            <span class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500 animate-pulse"></span>
+            <span>Session will lock in 2 minutes due to inactivity</span>
+        </div>
+        <button
+            type="button"
+            @click="resetIdleTimer()"
+            class="shrink-0 rounded-lg bg-amber-200/80 px-2.5 py-1 text-[11px] font-bold text-amber-950 hover:bg-amber-300"
+        >
+            Stay Active
+        </button>
+    </div>
+
+    <!-- Top-Right Django Toast Notifications -->
+    {% if messages %}
+        <div class="fixed right-4 top-4 z-50 flex w-full max-w-sm flex-col gap-2.5">
+            {% for message in messages %}
+                <div
+                    x-data="{ show: true }"
+                    x-init="setTimeout(() => show = false, 4500)"
+                    x-show="show"
+                    x-transition
+                    class="flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg {% if 'error' in message.tags %}border-red-200 bg-white text-red-700{% elif 'warning' in message.tags %}border-amber-200 bg-white text-amber-800{% else %}border-[#D1FAE5] bg-white text-[#064E3B]{% endif %}"
+                >
+                    <div class="flex items-center gap-2.5">
+                        <span class="h-2 w-2 shrink-0 rounded-full {% if 'error' in message.tags %}bg-red-500{% elif 'warning' in message.tags %}bg-amber-500{% else %}bg-[#059669]{% endif %}"></span>
+                        <span>{{ message }}</span>
+                    </div>
+                    <button type="button" @click="show = false" class="text-slate-400 hover:text-slate-600" aria-label="Close">✕</button>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <!-- Mobile Sidebar Backdrop -->
+    <div
+        x-show="sidebarOpen"
+        x-cloak
+        @click="sidebarOpen = false"
+        class="fixed inset-0 z-30 bg-emerald-950/40 backdrop-blur-xs lg:hidden"
+    ></div>
+
+    <div class="flex min-h-screen">
+        <!-- Responsive Left Sidebar -->
+        <aside
+            :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
+            class="fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#D1FAE5] bg-white transition-transform duration-200 ease-in-out lg:static lg:shrink-0"
+        >
+            <!-- Brand + Role Pill -->
+            <div class="flex h-16 items-center justify-between border-b border-[#D1FAE5] px-5">
+                <a href="{% url 'dashboard' %}" class="flex items-center gap-2.5">
+                    <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#059669] text-white shadow-sm">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                        </svg>
+                    </span>
+                    <span class="font-heading text-base font-bold tracking-tight text-[#064E3B]">PrepMint AI</span>
+                </a>
+
+                {% if request.user.is_superuser or request.user.profile.role == 'SUPER_ADMIN' %}
+                    <span class="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                        Founder Admin
+                    </span>
+                {% elif request.user.profile.role == 'FACULTY' %}
+                    <span class="rounded-full border border-[#D1FAE5] bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                        Faculty
+                    </span>
+                {% else %}
+                    <span class="rounded-full border border-[#D1FAE5] bg-[#F4FBF7] px-2.5 py-0.5 text-[11px] font-bold text-[#059669]">
+                        Student
+                    </span>
+                {% endif %}
+            </div>
+
+            <!-- Role-Based Navigation Links -->
+            {% with url_name=request.resolver_match.url_name %}
+            <nav class="flex-1 space-y-6 overflow-y-auto px-3.5 py-5 text-sm">
+                <!-- Student Section -->
+                <div>
+                    <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-emerald-800/55">Student Workspace</p>
+                    <div class="mt-2 space-y-1">
+                        <a
+                            href="{% url 'dashboard' %}"
+                            class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'dashboard' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                        >
+                            <span>🏠</span>
+                            <span>Overview</span>
+                        </a>
+                        <a
+                            href="{% url 'upload_pdf_page' %}"
+                            class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'upload_pdf_page' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                        >
+                            <span>📄</span>
+                            <span>Upload PDF</span>
+                        </a>
+                        <a
+                            href="{% url 'subjects_list' %}"
+                            class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'subjects_list' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                        >
+                            <span>📚</span>
+                            <span>Subject Tests</span>
+                        </a>
+                        <a
+                            href="{% url 'test_history' %}"
+                            class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'test_history' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                        >
+                            <span>📊</span>
+                            <span>Test History</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Faculty Section -->
+                {% if request.user.is_superuser or request.user.profile.role == 'FACULTY' or request.user.profile.role == 'SUPER_ADMIN' %}
+                    <div>
+                        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-emerald-800/55">Faculty Portal</p>
+                        <div class="mt-2 space-y-1">
+                            <a
+                                href="{% url 'faculty_overview' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'faculty_overview' or url_name == 'faculty_hub' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>🎓</span>
+                                <span>Faculty Overview</span>
+                            </a>
+                            <a
+                                href="{% url 'faculty_content' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'faculty_content' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>✍️</span>
+                                <span>Add Questions</span>
+                            </a>
+                            <a
+                                href="{% url 'faculty_students_overview' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'faculty_students_overview' or url_name == 'faculty_subject_students' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>👥</span>
+                                <span>Manage Students</span>
+                            </a>
+                            <a
+                                href="{% url 'faculty_exams' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'faculty_exams' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>📅</span>
+                                <span>Schedule Exam</span>
+                            </a>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!-- Founder Control Section -->
+                {% if request.user.is_superuser %}
+                    <div>
+                        <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-amber-700/80">Founder Control</p>
+                        <div class="mt-2 space-y-1">
+                            <a
+                                href="{% url 'founder_overview' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'founder_overview' or url_name == 'founder_hub' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>📈</span>
+                                <span>Analytics &amp; ML</span>
+                            </a>
+                            <a
+                                href="{% url 'founder_colleges' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'founder_colleges' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>🏛️</span>
+                                <span>College Licenses</span>
+                            </a>
+                            <a
+                                href="{% url 'founder_faculty' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'founder_faculty' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>🛡️</span>
+                                <span>Faculty Accounts</span>
+                            </a>
+                            <a
+                                href="{% url 'founder_subjects' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'founder_subjects' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>📦</span>
+                                <span>Subjects &amp; Mega-PDF</span>
+                            </a>
+                            <a
+                                href="{% url 'founder_activity' %}"
+                                class="flex items-center gap-2.5 rounded-xl px-3 py-2 transition {% if url_name == 'founder_activity' %}bg-emerald-50 text-emerald-700 font-semibold{% else %}text-[#064E3B]/80 hover:bg-[#F4FBF7] hover:text-[#059669]{% endif %}"
+                            >
+                                <span>🔍</span>
+                                <span>User &amp; Audit History</span>
+                            </a>
+                        </div>
+                    </div>
+                {% endif %}
+            </nav>
+            {% endwith %}
+
+            <!-- Bottom Sidebar Footer -->
+            <div class="border-t border-[#D1FAE5] bg-[#F4FBF7]/60 p-4">
+                <p class="truncate text-xs font-semibold text-[#064E3B]">{{ request.user.email }}</p>
+                <div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-emerald-700/80">
+                    <span class="h-2 w-2 rounded-full bg-[#059669]"></span>
+                    <span>Session active (30m auto-lock)</span>
+                </div>
+                <form method="post" action="{% url 'logout' %}" class="mt-3">
+                    {% csrf_token %}
+                    <button
+                        type="submit"
+                        class="w-full rounded-xl border border-[#D1FAE5] bg-white px-3 py-2 text-xs font-semibold text-[#064E3B] transition hover:bg-emerald-50"
+                    >
+                        Logout
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex min-w-0 flex-1 flex-col">
+            <!-- Top Slim Header Bar -->
+            <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#D1FAE5] bg-white/90 px-4 backdrop-blur-md sm:px-6">
+                <div class="flex items-center gap-3">
+                    <button
+                        type="button"
+                        @click="sidebarOpen = !sidebarOpen"
+                        class="rounded-lg border border-[#D1FAE5] p-2 text-[#064E3B] hover:bg-emerald-50 lg:hidden"
+                        aria-label="Toggle Menu"
+                    >
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </button>
+                    <h2 class="font-heading text-base font-bold text-[#064E3B] sm:text-lg">
+                        {% block page_title %}Workspace{% endblock %}
+                    </h2>
+                    {% if request.user.profile.organization and request.user.profile.organization.is_active %}
+                        <span class="hidden items-center gap-1.5 rounded-full border border-[#059669]/30 bg-emerald-50 px-3 py-1 text-xs font-bold text-[#047857] md:inline-flex">
+                            🏛️ {{ request.user.profile.organization.name }} — Official Assessment Portal
+                        </span>
+                    {% endif %}
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                    {% block header_actions %}
+                        <a
+                            href="{% url 'upload_pdf_page' %}"
+                            class="rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#047857]"
+                        >
+                            + Upload Study PDF
+                        </a>
+                    {% endblock %}
+                </div>
+            </header>
+
+            <!-- Page Body -->
+            <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-6">
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <script>
+    function workspaceShell() {
+        return {
+            sidebarOpen: false,
+            lastActivityMs: Date.now(),
+            showIdleWarning: false,
+            warnThresholdMs: 28 * 60 * 1000, // 28 minutes
+            init() {
+                setInterval(() => {
+                    if (Date.now() - this.lastActivityMs >= this.warnThresholdMs) {
+                        this.showIdleWarning = true;
+                    }
+                }, 15000);
+            },
+            touchActivity() {
+                if (!this.showIdleWarning) {
+                    this.lastActivityMs = Date.now();
+                }
+            },
+            resetIdleTimer() {
+                this.lastActivityMs = Date.now();
+                this.showIdleWarning = false;
+            },
+        };
+    }
+    </script>
+</body>
+</html>

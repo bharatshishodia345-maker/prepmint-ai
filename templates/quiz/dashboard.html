@@ -1,0 +1,516 @@
+{% extends "base_workspace.html" %}
+{% block title %}Dashboard | PrepMint AI{% endblock %}
+{% block page_title %}Overview{% endblock %}
+
+{% block content %}
+{{ documents_json|json_script:"dashboard-documents-data" }}
+
+<div
+    x-data="dashboardApp('{% url 'document_upload' %}', '{{ csrf_token }}')"
+    x-init="init()"
+    class="space-y-8"
+>
+    <!-- Full-Screen Translucent Loading Overlay -->
+    <div
+        x-show="uploading"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/50 px-4 backdrop-blur-sm"
+    >
+        <div class="w-full max-w-md rounded-2xl border border-[#D1FAE5] bg-white p-8 text-center shadow-2xl">
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-[#059669]">
+                <svg class="h-7 w-7 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                </svg>
+            </div>
+            <h2 class="mt-4 font-heading text-lg font-bold text-[#064E3B]">
+                ✨ Gemini AI is extracting MCQs from your PDF...
+            </h2>
+            <p class="mt-1.5 text-sm text-emerald-800/75">
+                Please wait 5–15 seconds while we parse questions, options, and answer keys.
+            </p>
+            <div class="mt-5 h-2 w-full overflow-hidden rounded-full bg-emerald-100">
+                <div
+                    class="h-full rounded-full bg-[#059669] transition-all duration-200"
+                    :style="`width: ${Math.max(15, uploadProgress)}%`"
+                ></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resume Unfinished Test Banner (from localStorage) -->
+    <div
+        x-data="{
+            unfinished: null,
+            init() {
+                try {
+                    const raw = localStorage.getItem('prepmint_unfinished_test');
+                    if (raw) this.unfinished = JSON.parse(raw);
+                } catch {}
+            },
+            dismiss() {
+                try { localStorage.removeItem('prepmint_unfinished_test'); } catch {}
+                this.unfinished = null;
+            }
+        }"
+        x-show="unfinished && unfinished.url"
+        x-cloak
+        class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-300 bg-amber-50 px-6 py-4 shadow-sm"
+    >
+        <div class="flex items-center gap-3">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-200 text-lg text-amber-900">⏱️</span>
+            <div>
+                <p class="font-heading text-sm font-bold text-amber-950">
+                    Resume Unfinished Test: <span x-text="unfinished?.title"></span>
+                </p>
+                <p class="text-xs text-amber-900/80">
+                    Progress saved locally (<span x-text="unfinished?.answered || 0"></span> of <span x-text="unfinished?.total || 0"></span> answered).
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="button" @click="dismiss()" class="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100">
+                Dismiss
+            </button>
+            <a :href="unfinished?.url" class="rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#047857]">
+                Resume Test &rarr;
+            </a>
+        </div>
+    </div>
+
+    <!-- 3-Step Beginner Progress Bar -->
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-heading text-sm font-bold text-[#064E3B]">🚀 Quick-Start Progress</h2>
+            <span class="text-xs font-semibold text-[#059669]">
+                {% if total_attempts > 0 %}3 / 3 Completed{% elif total_pdfs > 0 %}2 / 3 Completed{% else %}1 / 3 Completed{% endif %}
+            </span>
+        </div>
+        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+            <div class="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#059669] text-xs font-bold text-white">✓</span>
+                <div>
+                    <p class="text-xs font-bold text-[#064E3B]">1. Sign Up</p>
+                    <p class="text-[11px] text-emerald-800/75">Account ready</p>
+                </div>
+            </div>
+            <a
+                href="{% url 'upload_pdf_page' %}"
+                class="flex items-center gap-3 rounded-xl border p-3.5 transition {% if total_pdfs > 0 or total_attempts > 0 %}border-emerald-200 bg-emerald-50/70{% else %}border-[#D1FAE5] bg-[#F4FBF7] hover:border-[#059669]{% endif %}"
+            >
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold {% if total_pdfs > 0 or total_attempts > 0 %}bg-[#059669] text-white{% else %}bg-white text-[#059669] border border-[#059669]{% endif %}">
+                    {% if total_pdfs > 0 or total_attempts > 0 %}✓{% else %}2{% endif %}
+                </span>
+                <div>
+                    <p class="text-xs font-bold text-[#064E3B]">2. Upload PDF or Pick Subject</p>
+                    <p class="text-[11px] text-emerald-800/75">Generate instant MCQs</p>
+                </div>
+            </a>
+            <a
+                href="{% url 'subjects_list' %}"
+                class="flex items-center gap-3 rounded-xl border p-3.5 transition {% if total_attempts > 0 %}border-emerald-200 bg-emerald-50/70{% else %}border-[#D1FAE5] bg-[#F4FBF7] hover:border-[#059669]{% endif %}"
+            >
+                <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold {% if total_attempts > 0 %}bg-[#059669] text-white{% else %}bg-white text-[#059669] border border-[#059669]{% endif %}">
+                    {% if total_attempts > 0 %}✓{% else %}3{% endif %}
+                </span>
+                <div>
+                    <p class="text-xs font-bold text-[#064E3B]">3. Take First Test</p>
+                    <p class="text-[11px] text-emerald-800/75">Practice with AI Tutor</p>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    <!-- Enrolled College Courses Section -->
+    {% if college_org %}
+        <section class="space-y-4 rounded-2xl border-2 border-[#059669]/30 bg-white p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D1FAE5] pb-4">
+                <div>
+                    <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#059669]">
+                        Campus Licensed Access
+                    </span>
+                    <h2 class="mt-2 font-heading text-xl font-bold text-[#064E3B]">
+                        🏛️ My College Courses ({{ college_org.name }})
+                    </h2>
+                </div>
+                <form method="post" action="{% url 'join_scheduled_exam' %}" class="flex items-center gap-2">
+                    {% csrf_token %}
+                    <input
+                        type="text"
+                        name="exam_pin"
+                        maxlength="6"
+                        required
+                        placeholder="Enter 6-Digit Exam PIN"
+                        class="w-44 rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3 py-2 font-mono text-xs font-bold uppercase tracking-widest text-[#064E3B] focus:border-[#059669] focus:outline-none"
+                    >
+                    <button type="submit" class="rounded-xl bg-[#064E3B] px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-950">
+                        Join Exam &rarr;
+                    </button>
+                </form>
+            </div>
+
+            {% if college_courses %}
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {% for course in college_courses %}
+                        <article class="flex flex-col justify-between rounded-2xl border border-[#D1FAE5] bg-[#F4FBF7] p-5 transition hover:-translate-y-0.5 hover:shadow-md">
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-2xl">{{ course.subject.icon }}</span>
+                                    <span class="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-[#059669]">
+                                        {{ course.question_count }} MCQs
+                                    </span>
+                                </div>
+                                <h3 class="mt-3 font-heading text-base font-bold text-[#064E3B]">{{ course.subject.name }}</h3>
+                                <p class="mt-1 text-xs text-emerald-800/80">
+                                    Faculty: <span class="font-semibold">{{ course.faculty_names }}</span>
+                                </p>
+                                <p class="mt-2 text-xs font-semibold text-[#047857]">
+                                    Best Accuracy: {{ course.best_accuracy }}%
+                                </p>
+                            </div>
+                            <div class="mt-4 pt-3 border-t border-[#D1FAE5]">
+                                <a
+                                    href="{% url 'configure_subject_test' course.subject.slug %}"
+                                    class="inline-flex w-full items-center justify-center rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#047857]"
+                                >
+                                    Start College Test &rarr;
+                                </a>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </section>
+    {% endif %}
+
+    <!-- Quick-Access Subject Bank Banner -->
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-gradient-to-r from-emerald-50 via-white to-[#F4FBF7] px-6 py-4 shadow-sm">
+        <div class="flex items-center gap-3">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#059669] text-lg text-white">📚</span>
+            <div>
+                <p class="font-heading text-sm font-bold text-[#064E3B]">
+                    No PDF handy? Practice from our Predefined Subject Bank &rarr;
+                </p>
+                <p class="text-xs text-emerald-800/75">
+                    Instant mock tests across DBMS, Operating Systems, Python, Computer Networks &amp; DSA.
+                </p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+            {% if request.user.is_superuser %}
+                <a
+                    href="{% url 'founder_hub' %}"
+                    class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 shadow-sm transition hover:bg-amber-100"
+                >
+                    🛡️ Founder Hub
+                </a>
+            {% endif %}
+            <a
+                href="{% url 'subjects_list' %}"
+                class="rounded-xl bg-[#059669] px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#047857]"
+            >
+                Explore Subject Bank &rarr;
+            </a>
+        </div>
+    </section>
+
+    <!-- 3 KPI Stat Cards -->
+    <section class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="flex items-center gap-4 rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </span>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800/70">Uploaded PDFs</p>
+                <p class="mt-1 font-heading text-2xl font-bold text-[#064E3B]" x-text="documents.length">{{ total_pdfs }}</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4 rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+                </svg>
+            </span>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800/70">Tests Taken</p>
+                <p class="mt-1 font-heading text-2xl font-bold text-[#064E3B]">{{ total_attempts }}</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-4 rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm">
+            <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                </svg>
+            </span>
+            <div>
+                <p class="text-xs font-semibold uppercase tracking-wider text-emerald-800/70">Average Accuracy</p>
+                <p class="mt-1 font-heading text-2xl font-bold text-[#059669]">{{ avg_accuracy }}%</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Drag-and-Drop PDF Upload Zone -->
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h1 class="font-heading text-lg font-bold text-[#064E3B]">Upload Study PDF</h1>
+                <p class="text-sm text-emerald-800/70">Drop any MCQ PDF (up to 15 MB, 60 pages) to extract questions immediately.</p>
+            </div>
+            <span class="rounded-full border border-[#D1FAE5] bg-emerald-50 px-3.5 py-1 text-xs font-semibold text-[#059669]">
+                {{ daily_remaining }}/{{ daily_limit }} AI Uploads Left Today
+            </span>
+        </div>
+
+        <div
+            @dragover.prevent="dragging = true"
+            @dragleave.prevent="dragging = false"
+            @drop.prevent="handleDrop($event)"
+            :class="dragging ? 'border-[#059669] bg-emerald-50' : 'border-emerald-300 bg-[#F4FBF7]'"
+            class="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition"
+        >
+            <input
+                type="file"
+                accept="application/pdf,.pdf"
+                x-ref="fileInput"
+                @change="handleFileSelect($event)"
+                class="hidden"
+            >
+            <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-white text-[#059669] shadow-sm">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                </svg>
+            </div>
+            <p class="text-sm font-medium text-[#064E3B]">
+                Drag and drop your PDF here, or
+                <button type="button" @click="$refs.fileInput.click()" class="font-semibold text-[#059669] underline hover:text-[#047857]">
+                    browse files
+                </button>
+            </p>
+            <p class="mt-1 text-xs text-emerald-700/60">PDF only &middot; Maximum 15 MB &middot; Up to 60 pages</p>
+
+            <template x-if="errorMsg">
+                <div class="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-medium text-red-700" x-text="errorMsg"></div>
+            </template>
+        </div>
+    </section>
+
+    <!-- My Study Library (Document Cards Grid) -->
+    <section class="space-y-4">
+        <h2 class="font-heading text-lg font-bold text-[#064E3B]">My Study Library</h2>
+
+        <template x-if="documents.length === 0">
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white px-6 py-12 text-center text-sm text-emerald-800/70 shadow-sm">
+                Your library is empty. Upload a PDF above to generate your first exam.
+            </div>
+        </template>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <template x-for="doc in documents" :key="doc.id">
+                <article class="flex flex-col justify-between rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm transition hover:shadow-md">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <a :href="doc.detail_url" class="font-heading text-base font-bold text-[#064E3B] hover:text-[#059669]" x-text="doc.title"></a>
+                            <span
+                                x-show="doc.status === 'READY'"
+                                class="inline-flex shrink-0 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-[#059669]"
+                            >
+                                READY
+                            </span>
+                            <span
+                                x-show="doc.status === 'FAILED'"
+                                x-cloak
+                                class="inline-flex shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700"
+                            >
+                                FAILED
+                            </span>
+                        </div>
+
+                        <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-emerald-800/70">
+                            <span class="rounded-md bg-[#F4FBF7] px-2 py-0.5 font-semibold text-[#064E3B]" x-text="`${doc.total_questions} MCQs`"></span>
+                            <span x-text="doc.created_at"></span>
+                        </div>
+
+                        <p
+                            x-show="doc.status === 'FAILED' && doc.error_message"
+                            x-cloak
+                            class="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                            x-text="doc.error_message"
+                        ></p>
+                    </div>
+
+                    <div class="mt-5 flex items-center justify-between gap-2 border-t border-emerald-100 pt-4">
+                        <a
+                            x-show="doc.status === 'READY' && doc.total_questions > 0"
+                            x-cloak
+                            :href="doc.configure_url"
+                            class="inline-flex items-center rounded-xl bg-[#059669] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#047857]"
+                        >
+                            Configure &amp; Start Test &rarr;
+                        </a>
+
+                        <button
+                            type="button"
+                            @click="confirmDelete(doc)"
+                            class="ml-auto rounded-lg px-2.5 py-1.5 text-xs font-medium text-red-600 transition hover:bg-red-50"
+                        >
+                            Delete
+                        </button>
+                    </div>
+                </article>
+            </template>
+        </div>
+    </section>
+
+    <!-- Recent Attempts -->
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="border-b border-emerald-100 px-6 py-4">
+            <h2 class="font-heading text-base font-bold text-[#064E3B]">Recent Test Attempts</h2>
+        </div>
+        {% if attempts %}
+            <ul class="divide-y divide-emerald-100">
+                {% for attempt in attempts %}
+                    <li class="flex items-center justify-between px-6 py-3.5 text-sm hover:bg-[#F4FBF7]">
+                        <a href="{% url 'attempt_result' attempt.pk %}" class="font-medium text-[#064E3B] hover:text-[#059669]">
+                            {% if attempt.document %}{{ attempt.document.title }}{% elif attempt.subject %}{{ attempt.subject.icon }} {{ attempt.subject.name }}{% else %}Quiz Attempt{% endif %}
+                        </a>
+                        <span class="font-semibold text-[#059669]">{{ attempt.score }} / {{ attempt.total_questions }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="px-6 py-6 text-center text-sm text-emerald-800/70">No test attempts yet.</p>
+        {% endif %}
+    </section>
+
+    <!-- Delete Confirmation Modal -->
+    <div
+        x-show="deleteTarget !== null"
+        x-cloak
+        class="fixed inset-0 z-50 flex items-center justify-center bg-emerald-950/50 px-4"
+    >
+        <div class="w-full max-w-md rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-xl">
+            <h3 class="font-heading text-lg font-bold text-[#064E3B]">Delete PDF?</h3>
+            <p class="mt-2 text-sm text-emerald-800/80">
+                Are you sure you want to delete <strong x-text="deleteTarget?.title"></strong>? All its extracted questions and test attempts will be permanently removed.
+            </p>
+            <div class="mt-6 flex justify-end gap-3">
+                <button
+                    type="button"
+                    @click="deleteTarget = null"
+                    class="rounded-xl border border-[#D1FAE5] px-4 py-2 text-sm font-medium text-[#064E3B] hover:bg-emerald-50"
+                >
+                    Cancel
+                </button>
+                <form :action="deleteTarget?.delete_url" method="post" class="inline">
+                    {% csrf_token %}
+                    <button
+                        type="submit"
+                        class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
+                    >
+                        Delete PDF
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function dashboardApp(uploadUrl, csrfToken) {
+    const MAX_BYTES = 15 * 1024 * 1024;
+    return {
+        documents: [],
+        dragging: false,
+        uploading: false,
+        uploadProgress: 0,
+        errorMsg: "",
+        deleteTarget: null,
+
+        init() {
+            const raw = document.getElementById("dashboard-documents-data")?.textContent || "[]";
+            this.documents = JSON.parse(raw);
+        },
+
+        handleDrop(event) {
+            this.dragging = false;
+            const file = event.dataTransfer?.files?.[0];
+            if (file) this.uploadFile(file);
+        },
+
+        handleFileSelect(event) {
+            const file = event.target?.files?.[0];
+            if (file) this.uploadFile(file);
+        },
+
+        uploadFile(file) {
+            this.errorMsg = "";
+            if (!file.name.toLowerCase().endsWith(".pdf") && file.type !== "application/pdf") {
+                this.errorMsg = "Please select a valid PDF file.";
+                return;
+            }
+            if (file.size > MAX_BYTES) {
+                this.errorMsg = "File exceeds the 15 MB maximum size limit.";
+                return;
+            }
+
+            this.uploading = true;
+            this.uploadProgress = 10;
+
+            const formData = new FormData();
+            formData.append("pdf_file", file);
+
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", uploadUrl, true);
+            xhr.setRequestHeader("X-CSRFToken", csrfToken);
+            xhr.setRequestHeader("X-Requested-With", "XMLHttpRequest");
+
+            xhr.upload.onprogress = (e) => {
+                if (e.lengthComputable) {
+                    this.uploadProgress = Math.round((e.loaded / e.total) * 100);
+                }
+            };
+
+            xhr.onload = () => {
+                this.uploading = false;
+                try {
+                    const data = JSON.parse(xhr.responseText || "{}");
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        if (data.duplicate && data.redirect_url) {
+                            window.location.href = data.redirect_url;
+                            return;
+                        }
+                        if (data.status === "READY" && data.redirect_url) {
+                            window.location.href = data.redirect_url;
+                            return;
+                        }
+                        this.documents.unshift(data);
+                        if (data.status === "FAILED" && data.error_message) {
+                            this.errorMsg = data.error_message;
+                        }
+                    } else {
+                        this.errorMsg = data.error || "Upload failed.";
+                    }
+                } catch {
+                    this.errorMsg = "Unexpected server response.";
+                }
+            };
+
+            xhr.onerror = () => {
+                this.uploading = false;
+                this.errorMsg = "Network error while uploading PDF.";
+            };
+
+            xhr.send(formData);
+        },
+
+        confirmDelete(doc) {
+            this.deleteTarget = doc;
+        },
+    };
+}
+</script>
+{% endblock %}

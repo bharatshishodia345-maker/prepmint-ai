@@ -1,0 +1,88 @@
+{% extends "base_workspace.html" %}
+{% block title %}College Licenses | Founder Hub{% endblock %}
+{% block page_title %}College Licenses{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'founder_faculty' %}" class="rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#047857]">
+        + Provision Faculty
+    </a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-gradient-to-r from-[#064E3B] to-[#047857] p-6 text-white shadow-sm">
+        <div>
+            <h1 class="font-heading text-2xl font-extrabold">🏛️ College License Manager</h1>
+            <p class="mt-1 text-sm text-emerald-100/85">Issue, monitor, and suspend B2B campus licenses.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs font-bold">
+            <a href="{% url 'founder_hub' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Overview</a>
+            <a href="{% url 'founder_colleges' %}" class="rounded-xl bg-white px-3.5 py-2 text-[#064E3B]">Colleges</a>
+            <a href="{% url 'founder_faculty' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Faculty</a>
+            <a href="{% url 'founder_subjects' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Subjects &amp; 200MB PDF</a>
+            <a href="{% url 'founder_activity' %}" class="rounded-xl bg-white/10 px-3.5 py-2 hover:bg-white/20">Activity Inspector</a>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <h2 class="font-heading text-lg font-bold text-[#064E3B]">+ Issue New College License</h2>
+        <form method="post" action="{% url 'founder_create_license' %}" class="mt-4 grid gap-4 sm:grid-cols-4">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="founder_colleges">
+            <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">College Name</label>
+                <input name="name" type="text" required placeholder="e.g. NIT Surathkal" class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Max Students</label>
+                <input name="max_students" type="number" min="1" value="500" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">Valid Until</label>
+                <input name="valid_until" type="date" required class="mt-1 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2 text-sm text-[#064E3B]">
+            </div>
+            <div class="sm:col-span-4">
+                <button type="submit" class="rounded-xl bg-[#059669] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#047857]">
+                    Grant College License
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-sm">
+                <thead class="bg-[#F4FBF7] text-xs font-bold uppercase tracking-wider text-emerald-900/75">
+                    <tr>
+                        <th class="px-6 py-3">College</th>
+                        <th class="px-6 py-3">Student Seats</th>
+                        <th class="px-6 py-3">Faculty</th>
+                        <th class="px-6 py-3">Valid Until</th>
+                        <th class="px-6 py-3">Status</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#D1FAE5]/60 bg-white">
+                    {% for org in organizations %}
+                        <tr>
+                            <td class="px-6 py-3.5 font-bold text-[#064E3B]">{{ org.name }} <span class="text-xs font-normal text-emerald-700">({{ org.code }})</span></td>
+                            <td class="px-6 py-3.5 font-semibold text-[#059669]">{{ org.student_count }} / {{ org.max_students }}</td>
+                            <td class="px-6 py-3.5 font-semibold text-[#064E3B]">{{ org.faculty_count }} / {{ org.max_faculty }}</td>
+                            <td class="px-6 py-3.5 text-emerald-800/75">{{ org.valid_until|date:"M d, Y" }}</td>
+                            <td class="px-6 py-3.5">
+                                <form method="post" action="{% url 'founder_toggle_license' org.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="founder_colleges">
+                                    <button type="submit" class="rounded-full border px-3 py-1 text-xs font-bold {% if org.is_active %}border-emerald-200 bg-emerald-50 text-[#047857]{% else %}border-red-200 bg-red-50 text-red-700{% endif %}">
+                                        {% if org.is_active %}Active (Suspend){% else %}Suspended (Activate){% endif %}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="px-6 py-8 text-center text-xs text-emerald-800/70">No college licenses yet.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,131 @@
+{% extends "base_workspace.html" %}
+{% block title %}Manage Students | {{ subject.name }}{% endblock %}
+{% block page_title %}Manage Students{% endblock %}
+{% block header_actions %}
+    <a href="{% url 'faculty_content' %}?subject={{ subject.slug }}" class="rounded-xl bg-[#059669] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#047857]">
+        + Add Questions
+    </a>
+{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <section class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <div>
+            <a href="{% url 'faculty_hub' %}" class="text-xs font-semibold text-[#059669] hover:underline">&larr; Back to Faculty Portal</a>
+            <h1 class="mt-1.5 font-heading text-2xl font-bold text-[#064E3B]">
+                {{ subject.icon }} {{ subject.name }} — Student Enrollment &amp; Performance
+            </h1>
+            <p class="mt-1 text-sm text-emerald-800/75">
+                {% if subject.organization %}
+                    {{ subject.organization.name }} • License Cap: {{ subject.organization.max_students }} students
+                {% endif %}
+            </p>
+        </div>
+
+        {% if has_new_creds %}
+            <a
+                href="?download_creds=1"
+                class="inline-flex items-center gap-2 rounded-xl bg-[#059669] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#047857]"
+            >
+                📥 Download New Student Credentials CSV ({{ new_creds_count }})
+            </a>
+        {% endif %}
+    </section>
+
+    <!-- Bulk Student Enrollment Form -->
+    <section class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm">
+        <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+            👥 Bulk Student Enrollment Manager
+        </h2>
+        <p class="mt-1 text-xs text-emerald-800/75">
+            Paste comma- or newline-separated student emails, or upload a <code>.csv</code> file. New accounts are auto-created with temporary passwords and linked to your college license.
+        </p>
+
+        <form method="post" enctype="multipart/form-data" class="mt-4 space-y-4">
+            {% csrf_token %}
+            <div>
+                <label for="emails_text" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">
+                    Student Emails (Comma or Newline Separated)
+                </label>
+                <textarea
+                    id="emails_text"
+                    name="emails_text"
+                    rows="4"
+                    placeholder="student1@college.edu, student2@college.edu&#10;student3@college.edu"
+                    class="mt-1.5 w-full rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] px-3.5 py-2.5 text-sm text-[#064E3B] focus:border-[#059669] focus:bg-white focus:outline-none"
+                ></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <label for="emails_csv" class="block text-xs font-semibold uppercase tracking-wider text-emerald-900/75">
+                        Or Upload Emails CSV
+                    </label>
+                    <input
+                        id="emails_csv"
+                        name="emails_csv"
+                        type="file"
+                        accept=".csv,text/csv"
+                        class="mt-1.5 block text-sm text-[#064E3B] file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-[#059669]"
+                    >
+                </div>
+
+                <button
+                    type="submit"
+                    class="rounded-xl bg-[#059669] px-6 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#047857]"
+                >
+                    + Provision &amp; Enroll Students
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <!-- Student Performance Report Table -->
+    <section class="overflow-hidden rounded-2xl border border-[#D1FAE5] bg-white shadow-sm">
+        <div class="border-b border-[#D1FAE5] px-6 py-4">
+            <h2 class="font-heading text-lg font-bold text-[#064E3B]">
+                📊 Enrolled Student Performance Report ({{ performance_rows|length }})
+            </h2>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-[#D1FAE5] text-left text-sm">
+                <thead class="bg-[#F4FBF7] text-xs font-bold uppercase tracking-wider text-emerald-900/75">
+                    <tr>
+                        <th class="px-6 py-3">Student</th>
+                        <th class="px-6 py-3">Attempts</th>
+                        <th class="px-6 py-3">Average Accuracy</th>
+                        <th class="px-6 py-3">Last Attempt</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[#D1FAE5]/60 bg-white">
+                    {% for row in performance_rows %}
+                        <tr class="hover:bg-[#F4FBF7]/70">
+                            <td class="px-6 py-3.5">
+                                <p class="font-semibold text-[#064E3B]">{{ row.email }}</p>
+                                <p class="text-xs text-emerald-800/70">{{ row.full_name }}</p>
+                            </td>
+                            <td class="px-6 py-3.5 font-bold text-[#064E3B]">{{ row.attempts_count }}</td>
+                            <td class="px-6 py-3.5 font-bold text-[#059669]">{{ row.avg_accuracy }}%</td>
+                            <td class="px-6 py-3.5 text-emerald-800/75">
+                                {% if row.last_attempt_at %}
+                                    {{ row.last_attempt_at|timesince }} ago
+                                {% else %}
+                                    Not attempted yet
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="4" class="px-6 py-8 text-center text-sm text-emerald-800/70">
+                                No students enrolled in this subject yet.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

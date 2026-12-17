@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{% block title %}PrepMint AI | Turn Any MCQ PDF into a Real Timed Exam{% endblock %}
+
+{% block shell %}
+<!-- Landing Navbar -->
+<header class="sticky top-0 z-30 border-b border-[#D1FAE5] bg-white/90 backdrop-blur-md">
+    <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <a href="{% url 'landing' %}" class="flex items-center gap-2.5">
+            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#059669] text-white shadow-sm">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                </svg>
+            </span>
+            <span class="font-heading text-lg font-bold tracking-tight text-[#064E3B]">PrepMint AI</span>
+        </a>
+
+        <nav class="hidden items-center gap-7 text-sm font-medium text-emerald-900/80 md:flex">
+            <a href="#how-it-works" class="transition hover:text-[#059669]">How It Works</a>
+            <a href="#live-demo" class="transition hover:text-[#059669]">Try Live Demo</a>
+            <a href="{% url 'subjects_list' %}" class="transition hover:text-[#059669]">Subject Tests</a>
+            <a href="#features" class="transition hover:text-[#059669]">Features</a>
+        </nav>
+
+        <div class="flex items-center gap-3 text-sm">
+            {% if user.is_authenticated %}
+                <a
+                    href="{% url 'dashboard' %}"
+                    class="rounded-full bg-[#059669] px-5 py-2 font-semibold text-white shadow-sm transition hover:bg-[#047857]"
+                >
+                    Go to Dashboard &rarr;
+                </a>
+            {% else %}
+                <a href="{% url 'login' %}" class="font-semibold text-[#064E3B] transition hover:text-[#059669]">
+                    Log In
+                </a>
+                <a
+                    href="{% url 'signup' %}"
+                    class="rounded-full bg-[#059669] px-5 py-2 font-semibold text-white shadow-sm transition hover:bg-[#047857]"
+                >
+                    Create Free Account
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</header>
+
+<main>
+    <!-- Hero Section -->
+    <section class="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-2 lg:py-20">
+        <div class="animate-fade-up">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-[#D1FAE5] bg-white px-3.5 py-1 text-xs font-semibold text-[#059669] shadow-sm">
+                <span>✨ AI-Powered Exam Simulator</span>
+            </span>
+            <h1 class="mt-5 font-heading text-4xl font-extrabold leading-tight tracking-tight text-[#064E3B] sm:text-5xl">
+                Turn Any Exam MCQ PDF (SSC, Banking, Tech &amp; More) into a Real Timed CBT Mock Test
+            </h1>
+            <p class="mt-5 text-base leading-relaxed text-emerald-900/75 sm:text-lg">
+                Built for SSC CGL, Banking, Railways, GATE, and Semester exam aspirants. Upload any PDF or pick a curated subject test, enable competitive negative marking, and clear doubts with your built-in Gemini AI Tutor.
+            </p>
+            <div class="mt-8 flex flex-wrap items-center gap-4">
+                <a
+                    href="{% if user.is_authenticated %}{% url 'dashboard' %}{% else %}{% url 'signup' %}{% endif %}"
+                    class="rounded-full bg-[#059669] px-7 py-3.5 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-[#047857]"
+                >
+                    Start Practicing Free &rarr;
+                </a>
+                <a
+                    href="#live-demo"
+                    class="rounded-full border border-[#D1FAE5] bg-white px-6 py-3.5 text-sm font-semibold text-[#064E3B] transition hover:bg-emerald-50"
+                >
+                    Try Live Demo
+                </a>
+            </div>
+        </div>
+
+        <!-- Floating UI Preview Card -->
+        <div class="animate-float">
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-xl shadow-emerald-950/5">
+                <div class="flex items-center justify-between border-b border-emerald-100 pb-4">
+                    <div class="flex items-center gap-2.5">
+                        <span class="rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-[#059669]">
+                            biology_mock_2026.pdf
+                        </span>
+                        <span class="text-xs text-emerald-700/70">&rarr; Interactive Quiz</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="rounded-lg bg-emerald-50 px-2.5 py-1 font-mono text-xs font-bold text-[#059669]">
+                            14:58
+                        </span>
+                        <span class="rounded-lg bg-[#059669] px-2.5 py-1 text-xs font-bold text-white">
+                            94% Accuracy
+                        </span>
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-[#059669]">Question 12 of 50</p>
+                    <p class="mt-1.5 text-sm font-semibold text-[#064E3B]">
+                        Which organelle is responsible for ATP synthesis via oxidative phosphorylation?
+                    </p>
+                    <div class="mt-4 space-y-2.5 text-xs">
+                        <div class="flex items-center gap-2.5 rounded-xl border border-emerald-100 bg-[#F4FBF7] px-3.5 py-2.5 text-[#064E3B]">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-white font-bold">A</span>
+                            <span>Golgi Apparatus</span>
+                        </div>
+                        <div class="flex items-center justify-between rounded-xl border-2 border-[#059669] bg-emerald-50 px-3.5 py-2.5 font-semibold text-[#064E3B]">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-6 w-6 items-center justify-center rounded-md bg-[#059669] font-bold text-white">B</span>
+                                <span>Mitochondria</span>
+                            </div>
+                            <span class="text-[#059669]">✓ Correct</span>
+                        </div>
+                        <div class="flex items-center gap-2.5 rounded-xl border border-emerald-100 bg-[#F4FBF7] px-3.5 py-2.5 text-[#064E3B]">
+                            <span class="flex h-6 w-6 items-center justify-center rounded-md bg-white font-bold">C</span>
+                            <span>Lysosome</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive "Try It Live" Mini-Quiz Section -->
+    <section id="live-demo" class="mx-auto max-w-4xl px-4 py-12 sm:px-6">
+        <div
+            x-data="{
+                selected: null,
+                correct: 'C',
+                options: [
+                    { key: 'A', text: 'O(N log N) using SQL ORDER BY RANDOM()' },
+                    { key: 'B', text: 'O(N²) nested loop comparison' },
+                    { key: 'C', text: 'O(K) partial Fisher-Yates shuffle on primary keys' },
+                    { key: 'D', text: 'O(2^N) recursive permutation' }
+                ],
+                optionClass(key) {
+                    if (!this.selected) return 'border-[#D1FAE5] bg-white hover:border-[#059669] hover:bg-emerald-50/40';
+                    if (key === this.correct) return 'border-[#059669] bg-emerald-50 ring-1 ring-[#059669]';
+                    if (key === this.selected) return 'border-red-400 bg-red-50 ring-1 ring-red-400';
+                    return 'border-slate-200 bg-white opacity-70';
+                }
+            }"
+            class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm sm:p-8"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#059669]">
+                    Try It Live &middot; No Signup Required
+                </span>
+                <button
+                    type="button"
+                    x-show="selected"
+                    x-cloak
+                    @click="selected = null"
+                    class="text-xs font-semibold text-[#059669] hover:underline"
+                >
+                    Reset Question
+                </button>
+            </div>
+
+            <h2 class="mt-4 font-heading text-xl font-bold text-[#064E3B]">
+                Which algorithm lets PrepMint AI pick K random questions without slowing down the database?
+            </h2>
+
+            <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                <template x-for="opt in options" :key="opt.key">
+                    <button
+                        type="button"
+                        @click="selected = opt.key"
+                        :class="optionClass(opt.key)"
+                        class="flex items-start gap-3 rounded-xl border p-4 text-left text-sm transition"
+                    >
+                        <span
+                            :class="selected && opt.key === correct ? 'bg-[#059669] text-white' : (selected === opt.key ? 'bg-red-500 text-white' : 'bg-emerald-50 text-[#064E3B]')"
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold"
+                            x-text="opt.key"
+                        ></span>
+                        <span class="font-medium text-[#064E3B]" x-text="opt.text"></span>
+                    </button>
+                </template>
+            </div>
+
+            <div
+                x-show="selected"
+                x-cloak
+                class="mt-5 rounded-xl border border-[#D1FAE5] bg-[#F4FBF7] p-4 text-sm text-[#064E3B]"
+            >
+                <span class="font-bold" x-text="selected === correct ? 'Spot on!' : 'Not quite — Option C is correct.'"></span>
+                <span>
+                    Fetching only integer IDs and running a partial Fisher-Yates shuffle takes O(K) time and avoids full-table SQL random sorts.
+                </span>
+            </div>
+        </div>
+    </section>
+
+    <!-- Popular Subject Mock Tests -->
+    {% if popular_subjects %}
+        <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+            <div class="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-[#059669]">Ready-Made Question Bank</span>
+                    <h2 class="mt-1 font-heading text-2xl font-bold text-[#064E3B] sm:text-3xl">Popular Subject Mock Tests</h2>
+                </div>
+                <a href="{% url 'subjects_list' %}" class="text-sm font-semibold text-[#059669] hover:text-[#047857]">
+                    Browse All Subjects &rarr;
+                </a>
+            </div>
+
+            <div class="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {% for subject in popular_subjects %}
+                    <article class="flex flex-col justify-between rounded-2xl border border-[#D1FAE5] bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+                        <div>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-xl">{{ subject.icon }}</span>
+                                <span class="rounded-full bg-[#F4FBF7] px-2.5 py-0.5 text-xs font-semibold text-[#059669]">
+                                    {{ subject.question_count }} MCQs
+                                </span>
+                            </div>
+                            <span class="mt-3 inline-block rounded-full border border-[#D1FAE5] bg-emerald-50/70 px-2.5 py-0.5 text-[11px] font-semibold text-[#047857]">
+                                {{ subject.get_category_display }}
+                            </span>
+                            <h3 class="mt-2 font-heading text-base font-bold text-[#064E3B]">{{ subject.name }}</h3>
+                        </div>
+                        <a
+                            href="{% url 'configure_subject_test' subject.slug %}"
+                            class="mt-5 inline-flex items-center justify-center rounded-xl bg-[#059669] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#047857]"
+                        >
+                            Take Free Test &rarr;
+                        </a>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+
+    <!-- 3-Step Visual Workflow ("How It Works") -->
+    <section id="how-it-works" class="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <div class="text-center">
+            <h2 class="font-heading text-2xl font-bold text-[#064E3B] sm:text-3xl">How PrepMint AI Works</h2>
+            <p class="mt-2 text-sm text-emerald-900/70">From static PDF to active exam mastery in three simple steps.</p>
+        </div>
+
+        <div class="mt-10 grid gap-6 md:grid-cols-3">
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md">
+                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                    </svg>
+                </div>
+                <h3 class="mt-4 font-heading text-lg font-bold text-[#064E3B]">1. Upload Any MCQ PDF</h3>
+                <p class="mt-2 text-sm text-emerald-900/75">
+                    Drop your PDF up to 15 MB. Gemini 2.5 Flash extracts clean questions, options, and answer keys in seconds.
+                </p>
+            </div>
+
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md">
+                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+                    </svg>
+                </div>
+                <h3 class="mt-4 font-heading text-lg font-bold text-[#064E3B]">2. Choose Count &amp; Mode</h3>
+                <p class="mt-2 text-sm text-emerald-900/75">
+                    Pick 10, 20, 50, or All questions. Switch between Practice Mode (instant feedback) or timed Exam Mode.
+                </p>
+            </div>
+
+            <div class="rounded-2xl border border-[#D1FAE5] bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md">
+                <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#059669]">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+                    </svg>
+                </div>
+                <h3 class="mt-4 font-heading text-lg font-bold text-[#064E3B]">3. Ask Side-Panel AI Tutor</h3>
+                <p class="mt-2 text-sm text-emerald-900/75">
+                    Slide open the built-in AI Tutor for crisp explanations, memory tricks, and follow-up doubts without leaving the test.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Feature Grid -->
+    <section id="features" class="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <div class="grid gap-5 rounded-2xl border border-[#D1FAE5] bg-white p-8 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+            <div>
+                <h3 class="font-heading text-sm font-bold text-[#064E3B]">Keyboard Shortcuts</h3>
+                <p class="mt-1 text-xs text-emerald-900/70">Press 1-4 or A-D to answer and arrows/Enter to move fast.</p>
+            </div>
+            <div>
+                <h3 class="font-heading text-sm font-bold text-[#064E3B]">Zero Duplicate Uploads</h3>
+                <p class="mt-1 text-xs text-emerald-900/70">SHA-256 deduplication skips re-parsing identical PDFs.</p>
+            </div>
+            <div>
+                <h3 class="font-heading text-sm font-bold text-[#064E3B]">Mistake-Only Review</h3>
+                <p class="mt-1 text-xs text-emerald-900/70">Focus revision on wrong answers with clear green/red cards.</p>
+            </div>
+            <div>
+                <h3 class="font-heading text-sm font-bold text-[#064E3B]">Private &amp; Secure</h3>
+                <p class="mt-1 text-xs text-emerald-900/70">UUID identifiers, CSRF protection, and strict user ownership.</p>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="mt-12 border-t border-[#D1FAE5] bg-white py-8">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-emerald-900/70 sm:px-6">
+        <span class="font-heading font-semibold text-[#064E3B]">PrepMint AI</span>
+        <span>Built for focused exam preparation.</span>
+    </div>
+</footer>
+{% endblock %}
